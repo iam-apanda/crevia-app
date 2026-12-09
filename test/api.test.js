@@ -9,7 +9,7 @@ const { createServer } = require('../server');
 let server, base, dataDir;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'khonhalam-test-'));
-  server = createServer({ dataDir });
+  server = await createServer({ dataDir, pgPath: 'memory://' });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
   // tạo chủ xưởng → các test bên dưới chạy với phiên đăng nhập này
@@ -44,7 +44,7 @@ test('tạo nguyên liệu kèm nơi mua mới và ảnh', async () => {
   const a = s.materials.find(m => m.id === mA);
   assert.equal(s.stores[0].name, 'Tiệm A');
   assert.equal(a.store, s.stores[0].id);
-  assert.match(a.photo, /^\/uploads\/img_.+\.png$/);
+  assert.match(a.photo, /^\/api\/uploads\/img_.+\.png$/);
   assert.equal((await fetch(base + a.photo)).status, 401); // ảnh cần đăng nhập
   const img = await fetch(base + a.photo, { headers: { cookie } }); assert.equal(img.status, 200); assert.equal(img.headers.get('content-type'), 'image/png');
   assert.equal(s.logs.filter(l => l.type === 'material').length, 2);
@@ -122,7 +122,7 @@ test('import CSV: thêm mới và cộng dồn theo tên', async () => {
 test('hồ sơ: đổi tên, bảng màu, ảnh; chặn bảng màu sai', async () => {
   await ok('PUT', '/api/profile', { name: 'Nhà Len', theme: { text: 2, pattern: 4 }, avatar: PNG });
   const p = (await state()).profile;
-  assert.equal(p.name, 'Nhà Len'); assert.deepEqual(p.theme, { text: 2, pattern: 4 }); assert.match(p.avatar, /^\/uploads\//);
+  assert.equal(p.name, 'Nhà Len'); assert.deepEqual(p.theme, { text: 2, pattern: 4 }); assert.match(p.avatar, /^\/api\/uploads\//);
   assert.equal((await call('PUT', '/api/profile', { theme: { text: 9, pattern: 0 } })).status, 400);
   await ok('PUT', '/api/profile', { avatar: null });
   assert.equal((await state()).profile.avatar, null);
@@ -141,7 +141,7 @@ test('xóa nguyên liệu gỡ khỏi công thức; dữ liệu mẫu chỉ nạ
 
 test('dữ liệu mẫu trên database mới + chặn đọc file ngoài thư mục', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'khonhalam-seed-'));
-  const srv = createServer({ dataDir: dir }); await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const srv = await createServer({ dataDir: dir, pgPath: 'memory://' }); await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const b = `http://127.0.0.1:${srv.address().port}`;
   try {
     const J = { 'Content-Type': 'application/json' };
@@ -155,4 +155,17 @@ test('dữ liệu mẫu trên database mới + chặn đọc file ngoài thư m�
     assert.notEqual((await fetch(b + '/..%2Fdb.js')).status, 200);
     assert.equal((await fetch(b + '/')).status, 200);
   } finally { await new Promise(r => srv.close(r)); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('thay ảnh mới thì xóa file ảnh cũ; xóa nguyên liệu thì xóa ảnh', async () => {
+  const id = (await ok('POST', '/api/materials', { name: 'Ruy băng', unit: 'm', photo: PNG })).id;
+  const first = (await state()).materials.find(m => m.id === id).photo;
+  const file = n => path.join(dataDir, 'uploads', n.split('/').pop());
+  assert.ok(fs.existsSync(file(first)));
+  await ok('PUT', `/api/materials/${id}`, { name: 'Ruy băng', unit: 'm', photo: PNG });
+  const second = (await state()).materials.find(m => m.id === id).photo;
+  assert.notEqual(second, first);
+  assert.ok(!fs.existsSync(file(first)) && fs.existsSync(file(second)));
+  await ok('DELETE', `/api/materials/${id}`);
+  assert.ok(!fs.existsSync(file(second)));
 });

@@ -1,14 +1,67 @@
 # Kho Nhà Làm
 
-Quản lý nguyên liệu, thành phẩm, hóa đơn và kế hoạch làm đồ handmade. Chạy trên máy tính (localhost), dùng trên điện thoại qua Wi-Fi, có đăng nhập cho nhóm nhỏ.
+Quản lý nguyên liệu, thành phẩm, hóa đơn và kế hoạch làm đồ handmade, có đăng nhập cho nhóm nhỏ. Có 2 cách chạy:
 
-**Không cần cài thư viện nào**, chỉ cần Node.js 22.13 trở lên (máy này đang có Node 26).
+| | Trên mạng (Vercel + Supabase) | Trên máy tính (localhost) |
+|---|---|---|
+| Mở ở đâu | Mọi nơi, cần internet | Máy tính + điện thoại cùng Wi-Fi |
+| Database | Supabase (Postgres) | PGlite (Postgres nhúng) trong `data/pg` |
+| Ảnh | Supabase Storage, bucket riêng tư | Thư mục `data/uploads` |
+| Cần bật máy tính | Không | Có |
 
-## Chạy
+Hai cách dùng cùng một mã nguồn. App tự chọn theo biến môi trường: có `DATABASE_URL` (hoặc `POSTGRES_URL`) thì dùng Supabase, không có thì lưu trên máy.
+
+Cần Node.js 22 trở lên.
+
+## Triển khai lên Vercel + Supabase
+
+1. **Tạo database Supabase.**
+   - **Cách dễ nhất:** trong Vercel, mở project → **Storage** → **Create Database** → **Supabase**, chọn vùng **Singapore**. Vercel tự thêm các biến `POSTGRES_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` vào project.
+   - **Cách khác:** tạo project ở supabase.com (vùng Singapore), rồi tự thêm 3 biến dưới đây trong **Vercel → Settings → Environment Variables**.
+2. **Triển khai lại** project (Deployments → Redeploy), hoặc đẩy code mới lên GitHub.
+3. **Mở trang web** và tạo nhóm như lần đầu. Bảng và bucket ảnh được tạo tự động ở lần chạy đầu tiên.
+
+| Biến | Lấy ở đâu (Supabase → Project Settings) |
+|---|---|
+| `DATABASE_URL` hoặc `POSTGRES_URL` | **Connect** → *Transaction pooler* (cổng 6543) |
+| `SUPABASE_URL` | **Data API** → Project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | **API Keys** → `service_role` (hoặc secret key `sb_secret_…`, đặt tên biến `SUPABASE_SECRET_KEY`) |
+
+**Lưu ý:**
+- **Khóa bí mật:** khóa `service_role`/secret chỉ đặt trong biến môi trường của Vercel. Không đưa vào code hay gửi qua chat.
+- **Data API của Supabase:** các bảng đều bật Row Level Security mà không có policy nào, nên Data API (REST) của Supabase không đọc được dữ liệu. Chỉ server của app (kết nối thẳng vào database) mới đọc và ghi.
+- **Ảnh:** ảnh nằm trong bucket riêng tư `kho-nha-lam`. Ai muốn xem ảnh phải đăng nhập app.
+- **Vùng máy chủ:** hàm của Vercel chạy ở Singapore (`sin1`, khai báo trong `vercel.json`). Đặt Supabase cùng vùng để app nhanh.
+- **Gói miễn phí của Supabase:** project có thể bị tạm dừng nếu lâu không dùng. Mở dashboard Supabase để bật lại.
+- **Kích thước gửi lên:** mỗi lần gửi tối đa khoảng 4 MB, giới hạn của Vercel. Ảnh đã được thu nhỏ trên điện thoại trước khi gửi nên đủ dùng.
+
+### Chuyển dữ liệu từ bản cũ trên máy
+
+Nếu đã dùng bản cũ (file `data/app.db`), chạy một lần để chuyển dữ liệu, ảnh và tài khoản (giữ nguyên PIN):
+
+```powershell
+vercel env pull .env.local
+```
+
+```powershell
+node --env-file=.env.local scripts/import-sqlite.js
+```
+
+- **Không ghi đè:** script chỉ chạy khi database đích còn trống, tức là chưa ai tạo nhóm.
+- **File chứa khóa bí mật:** `.env.local` có khóa bí mật và đã nằm trong `.gitignore`. Xóa file này khi chuyển xong.
+- **Chuyển vào database trên máy:** bỏ `--env-file` đi (dùng `npm run import:sqlite`).
+
+## Chạy trên máy
+
+```powershell
+npm install
+```
 
 ```powershell
 npm start
 ```
+
+Dữ liệu lưu trong `data/`, không cần mạng. Muốn chạy trên máy nhưng dùng chung dữ liệu với bản trên Vercel: `npm run start:cloud` (cần `.env.local` như trên).
 
 Màn hình sẽ in ra 2 địa chỉ:
 
@@ -21,7 +74,7 @@ Các tùy chọn:
 |---|---|---|
 | `PORT` | `5173` | Cổng chạy |
 | `HOST` | `0.0.0.0` | Đặt `127.0.0.1` nếu chỉ dùng trên máy tính, không cho điện thoại truy cập |
-| `DATA_DIR` | `./data` | Thư mục lưu database và ảnh |
+| `DATA_DIR` | `./data` | Thư mục lưu database và ảnh khi chạy trên máy |
 
 ## Dùng trên điện thoại
 
@@ -31,8 +84,8 @@ Các tùy chọn:
 - **Giới hạn:**
   - Mỗi lần chỉ chọn 1 ảnh.
   - App web chỉ đọc được ảnh bạn tự chọn, không tự đồng bộ cả thư viện ảnh.
-  - Android chỉ tạo được lối tắt, không cài như app đầy đủ, vì trang chạy HTTP trong mạng nhà.
-- **Dùng khi ra ngoài (4G, mạng khác):** chưa có sẵn. Nên dùng một mạng riêng như Tailscale (cài trên máy tính và điện thoại của cả nhóm). Không nên mở app ra internet công khai, vì lớp bảo vệ duy nhất là mã PIN.
+  - Khi chạy trên máy (HTTP trong mạng nhà), Android chỉ tạo được lối tắt. Bản trên Vercel có HTTPS, nên Android cài được như app.
+- **Dùng khi ra ngoài (4G, mạng khác):** dùng bản trên Vercel. Bản này mở công khai trên internet và chỉ được bảo vệ bằng mã PIN, nên mỗi người hãy đặt PIN dài hơn 4 số.
 
 ## Đăng nhập nhóm
 
@@ -46,7 +99,7 @@ Mỗi người chọn tên mình rồi nhập mã PIN. Nếu nhóm chỉ có 1 n
 
 - **Mã PIN:** từ 4 đến 32 ký tự, có thể là số hoặc chữ.
 - **Ghi nhớ đăng nhập:** 30 ngày trên mỗi thiết bị. Bấm **Đăng xuất** trong màn **Giao diện** để thoát sớm.
-- **Sai PIN 5 lần liên tiếp:** khóa đăng nhập 5 phút cho tài khoản đó trên thiết bị đó. Khởi động lại server cũng xóa khóa này.
+- **Sai PIN 5 lần liên tiếp:** khóa đăng nhập 5 phút cho tài khoản đó từ cùng địa chỉ mạng. Số lần sai được lưu trong database nên vẫn giữ khi server khởi động lại.
 
 ### Quyền
 
@@ -77,7 +130,8 @@ Bảng tin ghi rõ ai đã thêm nguyên liệu, nhập hóa đơn hay làm hàn
 - **Mã PIN** được băm bằng scrypt, server không lưu PIN gốc.
 - **Phiên đăng nhập** lưu trong cookie mà JavaScript trên trang không đọc được.
 - **Ảnh hóa đơn và ảnh sản phẩm** chỉ người đã đăng nhập mới xem được.
-- **Giới hạn của mã PIN:** app vẫn chạy HTTP trong mạng nhà, và PIN ngắn dễ bị đoán. Vì vậy chỉ nên chạy ở mạng nhà hoặc xưởng. Ở mạng công cộng, hãy đặt `HOST=127.0.0.1`.
+- **Bản trên Vercel:** chạy HTTPS, cookie đăng nhập có thêm cờ `Secure`. Ai có đường dẫn cũng thấy được màn đăng nhập và danh sách tên thành viên, nên mã PIN là lớp bảo vệ duy nhất: hãy đặt PIN từ 6 ký tự trở lên.
+- **Bản chạy trên máy:** chạy HTTP trong mạng nhà, nên chỉ dùng ở mạng nhà hoặc xưởng. Ở mạng công cộng, hãy đặt `HOST=127.0.0.1`.
 
 ## Bảng màu và theme lễ hội
 
@@ -140,10 +194,15 @@ Theme lễ hội là một bộ giao diện riêng, không chỉ đổi màu. V�
 
 ## Dữ liệu và sao lưu
 
-- **Nơi lưu:** toàn bộ dữ liệu nằm trong `data/`, gồm `app.db` (SQLite: kho, tài khoản, phiên đăng nhập) và `uploads/` (ảnh hóa đơn, ảnh nguyên liệu, cover, avatar).
-- **Sao lưu:** tắt server rồi copy cả thư mục `data/`. Cách này giữ được cả tài khoản và mã PIN. Nút **Giao diện → Xuất bản sao lưu (JSON)** chỉ xuất dữ liệu kho, không gồm tài khoản.
+- **Nơi lưu:**
+  - Bản trên Vercel: database Supabase, ảnh trong Supabase Storage.
+  - Bản chạy trên máy: thư mục `data/`, gồm `pg/` (database: kho, tài khoản, phiên đăng nhập) và `uploads/` (ảnh hóa đơn, ảnh nguyên liệu, cover, avatar).
+- **Sao lưu:**
+  - Bản trên Vercel: dùng bản sao lưu của Supabase (Database → Backups; gói miễn phí không có sao lưu tự động theo ngày). Hoặc xuất bằng `pg_dump` qua chuỗi kết nối.
+  - Bản chạy trên máy: tắt server rồi copy cả thư mục `data/`. Cách này giữ được cả tài khoản và mã PIN.
+  - Nút **Giao diện → Xuất bản sao lưu (JSON)** chỉ xuất dữ liệu kho, không gồm tài khoản.
 - **Dữ liệu mẫu:** lần đầu vào app, kho đang trống. Bấm **Dữ liệu mẫu** để xem thử. Nút này chỉ hoạt động khi kho còn trống.
-- **Làm lại từ đầu:** tắt server, xóa thư mục `data/`, rồi chạy lại. App sẽ hiện lại màn tạo nhóm.
+- **Làm lại từ đầu (bản trên máy):** tắt server, xóa thư mục `data/`, rồi chạy lại. App sẽ hiện lại màn tạo nhóm.
 
 ## Chức năng
 
@@ -165,9 +224,15 @@ Theme lễ hội là một bộ giao diện riêng, không chỉ đổi màu. V�
 ## Cấu trúc
 
 ```
-server.js        server http + định tuyến API, kiểm tra đăng nhập, phục vụ public/ và ảnh
+handler.js       định tuyến API, kiểm tra đăng nhập, phục vụ ảnh (dùng chung cho Vercel và bản trên máy)
+api/index.js     lối vào trên Vercel (mọi /api/* đi qua đây, xem vercel.json)
+server.js        lối vào khi chạy trên máy: handler.js + phục vụ public/
 auth.js          tài khoản, mã PIN (scrypt), phiên đăng nhập, khóa khi sai PIN, quyền chủ xưởng
-db.js            schema SQLite, kiểm tra dữ liệu, nghiệp vụ kho (transaction)
+db.js            schema Postgres, kiểm tra dữ liệu, nghiệp vụ kho (transaction)
+lib/sql.js       kết nối Postgres: Supabase (thư viện postgres) hoặc PGlite trên máy
+lib/images.js    lưu ảnh: Supabase Storage hoặc thư mục data/uploads
+scripts/         import-sqlite.js: chuyển dữ liệu từ bản cũ (SQLite)
+vercel.json      cấu hình Vercel: thư mục tĩnh public/, vùng Singapore, chuyển /api/* về api/index.js
 public/          giao diện: index.html, styles.css, app.js (vanilla JS, không cần build), biểu tượng PNG/SVG
 test/            test API và đăng nhập (npm test)
 demo/            bản demo UI/UX ban đầu (chỉ để tham khảo, vẫn dùng bảng màu cũ)
@@ -178,3 +243,5 @@ demo/            bản demo UI/UX ban đầu (chỉ để tham khảo, vẫn dù
 ```powershell
 npm test
 ```
+
+Test chạy trên Postgres trong bộ nhớ (PGlite), không cần mạng hay Supabase.

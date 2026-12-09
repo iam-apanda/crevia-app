@@ -4,9 +4,17 @@
   "description": "Quản lý nguyên liệu, thành phẩm và kế hoạch làm đồ handmade — chạy localhost, xem trên điện thoại",
   "private": true,
   "main": "server.js",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/"
+    "start:cloud": "node --env-file=.env.local server.js",
+    "test": "node --test test/",
+    "import:sqlite": "node scripts/import-sqlite.js"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "postgres": "^4.3.0"
   }
 }

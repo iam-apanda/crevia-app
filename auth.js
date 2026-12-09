@@ -1,7 +1,10 @@
 // Đăng nhập nhóm: mỗi thành viên có tên + mã PIN. Phiên đăng nhập lưu bằng cookie HttpOnly.
+// Mọi trạng thái (phiên, số lần sai PIN) nằm trong database để chạy được trên nhiều máy chủ (Vercel).
 const crypto = require('crypto');
+const { promisify } = require('util');
 const { HttpError } = require('./db');
 
+const scrypt = promisify(crypto.scrypt);
 const SESSION_DAYS = 30;
 const MAX_FAILS = 5;              // sai PIN 5 lần liên tiếp…
 const LOCK_MS = 5 * 60 * 1000;    // …thì khóa 5 phút
@@ -10,14 +13,14 @@ const ROLES = ['owner', 'member'];
 const bad = m => new HttpError(400, m);
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
-function hashPin(pin) {
+async function hashPin(pin) {
   const salt = crypto.randomBytes(16);
-  return `s1$${salt.toString('hex')}$${crypto.scryptSync(pin, salt, 32).toString('hex')}`;
+  return `s1$${salt.toString('hex')}$${(await scrypt(pin, salt, 32)).toString('hex')}`;
 }
-function verifyPin(pin, stored) {
+async function verifyPin(pin, stored) {
   const [v, salt, key] = String(stored).split('$');
   if (v !== 's1') return false;
-  const got = crypto.scryptSync(pin, Buffer.from(salt, 'hex'), 32);
+  const got = await scrypt(pin, Buffer.from(salt, 'hex'), 32);
   return crypto.timingSafeEqual(got, Buffer.from(key, 'hex'));
 }
 function checkPin(pin) {
@@ -33,108 +36,107 @@ function checkName(name) {
   return s;
 }
 
-function createAuth(db) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS users (
-      id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, role TEXT NOT NULL DEFAULT 'member',
-      pin_hash TEXT NOT NULL, color INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS sessions (
-      token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
-  `);
-  const q = s => db.prepare(s);
-  const fails = new Map(); // khóa tạm theo IP + thành viên (trong bộ nhớ)
-
+function createAuth(sql) {
+  const one = async (q, p) => (await sql.query(q, p))[0];
   const pub = u => u && { id: u.id, name: u.name, role: u.role, color: u.color };
-  const count = () => q('SELECT COUNT(*) c FROM users').get().c;
-  const getUser = id => q('SELECT * FROM users WHERE id=?').get(id);
-  const owners = () => q("SELECT COUNT(*) c FROM users WHERE role='owner'").get().c;
+  const count = async () => (await one('SELECT COUNT(*)::int AS c FROM users')).c;
+  const getUser = id => one('SELECT * FROM users WHERE id=?', [id]);
+  const owners = async () => (await one("SELECT COUNT(*)::int AS c FROM users WHERE role='owner'")).c;
   const requireOwner = actor => { if (actor?.role !== 'owner') throw new HttpError(403, 'Chỉ chủ xưởng mới làm được việc này'); };
+  const nameTaken = async (name, exceptId = '') => !!await one('SELECT 1 FROM users WHERE lower(name)=lower(?) AND id<>?', [name, exceptId]);
 
-  function newSession(userId) {
+  async function newSession(userId) {
     const token = crypto.randomBytes(32).toString('base64url');
-    q('DELETE FROM sessions WHERE expires < ?').run(Date.now());
-    q('INSERT INTO sessions(token_hash,user_id,expires) VALUES(?,?,?)').run(sha(token), userId, Date.now() + SESSION_DAYS * 864e5);
+    await sql.query('DELETE FROM sessions WHERE expires < ?', [Date.now()]);
+    await sql.query('INSERT INTO sessions(token_hash,user_id,expires) VALUES(?,?,?)', [sha(token), userId, Date.now() + SESSION_DAYS * 864e5]);
     return token;
   }
-  function insertUser(name, pin, role) {
+  async function insertUser(name, pin, role) {
     if (!ROLES.includes(role)) throw bad('Quyền không hợp lệ');
-    if (q('SELECT 1 FROM users WHERE name=?').get(name)) throw bad('Tên này đã có trong nhóm');
+    if (await nameTaken(name)) throw bad('Tên này đã có trong nhóm');
     const id = 'u' + crypto.randomBytes(5).toString('hex');
-    q('INSERT INTO users(id,name,role,pin_hash,color,created) VALUES(?,?,?,?,?,?)').run(id, name, role, hashPin(pin), count() % 6, Date.now());
+    await sql.query('INSERT INTO users(id,name,role,pin_hash,color,created) VALUES(?,?,?,?,?,?)', [id, name, role, await hashPin(pin), (await count()) % 6, Date.now()]);
     return id;
   }
 
   return {
     SESSION_DAYS,
-    needsSetup: () => count() === 0,
-    members: () => q('SELECT * FROM users ORDER BY created').all().map(pub),
+    needsSetup: async () => (await count()) === 0,
+    members: async () => (await sql.query('SELECT * FROM users ORDER BY created')).map(pub),
 
-    // Lần đầu chạy: tạo tài khoản chủ xưởng
-    setup({ name, pin }) {
-      if (count() > 0) throw new HttpError(409, 'Nhóm đã được tạo, hãy đăng nhập');
-      const id = insertUser(checkName(name), checkPin(pin), 'owner');
-      return { token: newSession(id), user: pub(getUser(id)) };
+    // Lần đầu chạy: tạo tài khoản chủ xưởng (khóa bảng để 2 người bấm cùng lúc không tạo ra 2 chủ xưởng)
+    async setup({ name, pin }) {
+      const n = checkName(name), p = checkPin(pin), hash = await hashPin(p);
+      const id = await sql.tx(async t => {
+        await t.query('LOCK TABLE users IN EXCLUSIVE MODE');
+        if ((await t.query('SELECT 1 FROM users LIMIT 1')).length) throw new HttpError(409, 'Nhóm đã được tạo, hãy đăng nhập');
+        const id = 'u' + crypto.randomBytes(5).toString('hex');
+        await t.query('INSERT INTO users(id,name,role,pin_hash,color,created) VALUES(?,?,?,?,?,?)', [id, n, 'owner', hash, 0, Date.now()]);
+        return id;
+      });
+      return { token: await newSession(id), user: pub(await getUser(id)) };
     },
 
-    login({ userId, pin }, ip) {
-      const key = `${ip}|${userId}`, f = fails.get(key);
-      if (f && f.until > Date.now()) throw new HttpError(429, `Sai PIN quá nhiều lần. Thử lại sau ${Math.ceil((f.until - Date.now()) / 60000)} phút`);
-      const u = getUser(String(userId || ''));
-      if (!u || !verifyPin((pin ?? '').toString(), u.pin_hash)) {
-        const n = (f && f.until <= Date.now() && f.until ? 0 : f?.n || 0) + 1;
-        fails.set(key, { n, until: n >= MAX_FAILS ? Date.now() + LOCK_MS : 0 });
+    async login({ userId, pin }, ip) {
+      const key = sha(`${ip}|${userId}`), now = Date.now();
+      const f = await one('SELECT n, until FROM login_fails WHERE key=?', [key]);
+      if (f && f.until > now) throw new HttpError(429, `Sai PIN quá nhiều lần. Thử lại sau ${Math.ceil((f.until - now) / 60000)} phút`);
+      const u = await getUser(String(userId || ''));
+      if (!u || !await verifyPin((pin ?? '').toString(), u.pin_hash)) {
+        const n = (f && f.until && f.until <= now ? 0 : f?.n || 0) + 1; // hết hạn khóa thì đếm lại từ đầu
+        await sql.query('INSERT INTO login_fails(key,n,until) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET n=excluded.n, until=excluded.until',
+          [key, n, n >= MAX_FAILS ? now + LOCK_MS : 0]);
         throw new HttpError(401, n >= MAX_FAILS ? 'Sai PIN quá nhiều lần. Thử lại sau 5 phút' : `Mã PIN không đúng (còn ${MAX_FAILS - n} lần thử)`);
       }
-      fails.delete(key);
-      return { token: newSession(u.id), user: pub(u) };
+      await sql.query('DELETE FROM login_fails WHERE key=? OR (until>0 AND until<?)', [key, now - LOCK_MS]);
+      return { token: await newSession(u.id), user: pub(u) };
     },
 
     // Trả về thành viên của phiên, hoặc null nếu chưa đăng nhập / hết hạn
-    session(token) {
+    async session(token) {
       if (!token) return null;
-      const s = q('SELECT * FROM sessions WHERE token_hash=?').get(sha(token));
-      if (!s || s.expires < Date.now()) return null;
-      return pub(getUser(s.user_id));
+      const u = await one('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?', [sha(token), Date.now()]);
+      return pub(u) || null;
     },
-    logout(token) { if (token) q('DELETE FROM sessions WHERE token_hash=?').run(sha(token)); },
+    async logout(token) { if (token) await sql.query('DELETE FROM sessions WHERE token_hash=?', [sha(token)]); },
 
-    changeOwnPin(actor, { current, pin }, token) {
-      const u = getUser(actor.id);
-      if (!verifyPin((current ?? '').toString(), u.pin_hash)) throw bad('Mã PIN hiện tại không đúng');
-      q('UPDATE users SET pin_hash=? WHERE id=?').run(hashPin(checkPin(pin)), u.id);
+    async changeOwnPin(actor, { current, pin }, token) {
+      const u = await getUser(actor.id);
+      if (!await verifyPin((current ?? '').toString(), u.pin_hash)) throw bad('Mã PIN hiện tại không đúng');
+      await sql.query('UPDATE users SET pin_hash=? WHERE id=?', [await hashPin(checkPin(pin)), u.id]);
       // đăng xuất các thiết bị khác của người này
-      q('DELETE FROM sessions WHERE user_id=? AND token_hash<>?').run(u.id, sha(token || ''));
+      await sql.query('DELETE FROM sessions WHERE user_id=? AND token_hash<>?', [u.id, sha(token || '')]);
     },
 
     /* ---- quản lý thành viên: chỉ chủ xưởng ---- */
-    addMember(actor, { name, pin, role = 'member' }) {
+    async addMember(actor, { name, pin, role = 'member' }) {
       requireOwner(actor);
-      return { id: insertUser(checkName(name), checkPin(pin), role) };
+      return { id: await insertUser(checkName(name), checkPin(pin), role) };
     },
-    updateMember(actor, id, { name, pin, role }) {
+    async updateMember(actor, id, { name, pin, role }) {
       requireOwner(actor);
-      const u = getUser(id); if (!u) throw new HttpError(404, 'Không tìm thấy thành viên');
+      const u = await getUser(id); if (!u) throw new HttpError(404, 'Không tìm thấy thành viên');
       if (name !== undefined) {
         const n = checkName(name);
-        if (q('SELECT 1 FROM users WHERE name=? AND id<>?').get(n, id)) throw bad('Tên này đã có trong nhóm');
-        q('UPDATE users SET name=? WHERE id=?').run(n, id);
+        if (await nameTaken(n, id)) throw bad('Tên này đã có trong nhóm');
+        await sql.query('UPDATE users SET name=? WHERE id=?', [n, id]);
       }
       if (role !== undefined && role !== u.role) {
         if (!ROLES.includes(role)) throw bad('Quyền không hợp lệ');
-        if (u.role === 'owner' && owners() <= 1) throw bad('Nhóm cần ít nhất 1 chủ xưởng');
-        q('UPDATE users SET role=? WHERE id=?').run(role, id);
+        if (u.role === 'owner' && await owners() <= 1) throw bad('Nhóm cần ít nhất 1 chủ xưởng');
+        await sql.query('UPDATE users SET role=? WHERE id=?', [role, id]);
       }
       if (pin) { // đặt lại PIN → đăng xuất người đó khỏi mọi thiết bị
-        q('UPDATE users SET pin_hash=? WHERE id=?').run(hashPin(checkPin(pin)), id);
-        if (id !== actor.id) q('DELETE FROM sessions WHERE user_id=?').run(id);
+        await sql.query('UPDATE users SET pin_hash=? WHERE id=?', [await hashPin(checkPin(pin)), id]);
+        if (id !== actor.id) await sql.query('DELETE FROM sessions WHERE user_id=?', [id]);
       }
     },
-    removeMember(actor, id) {
+    async removeMember(actor, id) {
       requireOwner(actor);
       if (id === actor.id) throw bad('Không thể tự xóa chính mình');
-      const u = getUser(id); if (!u) throw new HttpError(404, 'Không tìm thấy thành viên');
-      if (u.role === 'owner' && owners() <= 1) throw bad('Nhóm cần ít nhất 1 chủ xưởng');
-      q('DELETE FROM users WHERE id=?').run(id);
+      const u = await getUser(id); if (!u) throw new HttpError(404, 'Không tìm thấy thành viên');
+      if (u.role === 'owner' && await owners() <= 1) throw bad('Nhóm cần ít nhất 1 chủ xưởng');
+      await sql.query('DELETE FROM users WHERE id=?', [id]);
     },
   };
 }

@@ -9,7 +9,7 @@ const { createServer } = require('../server');
 let server, base, dataDir;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'khonhalam-auth-'));
-  server = createServer({ dataDir });
+  server = await createServer({ dataDir, pgPath: 'memory://' });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
