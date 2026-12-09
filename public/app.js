@@ -838,6 +838,33 @@ async function boot(){
     st.setup ? renderSetup() : renderLogin();
   }catch(e){ $('#app').innerHTML=`<div class="empty" style="margin:auto">Không kết nối được server.<br>Kiểm tra lệnh <code>npm start</code> còn chạy không.<br><br><button class="ghost" style="width:auto;padding:10px 18px" onclick="boot()">Thử lại</button></div>`; }
 }
+// Báo lỗi ô nhập theo theme thay cho bong bóng mặc định của trình duyệt (tiếng Anh, màu hệ điều hành)
+function fieldMsg(el){
+  const v=el.validity, n=el.type==='number';
+  if(v.valueMissing) return el.tagName==='SELECT'?'Hãy chọn một mục':/^(rq|iq|stock)$/.test(el.name)?'Hãy nhập số lượng':el.name==='minutes'?'Hãy nhập số phút':n?'Hãy nhập một con số':'Bạn chưa điền ô này';
+  if(v.badInput) return 'Hãy nhập một con số';
+  if(v.rangeUnderflow) return 'Nhỏ nhất là '+el.min;
+  if(v.rangeOverflow) return 'Lớn nhất là '+el.max;
+  if(v.tooShort) return 'Cần ít nhất '+el.minLength+' ký tự (đang có '+el.value.length+')';
+  if(v.tooLong) return 'Tối đa '+el.maxLength+' ký tự';
+  if(v.stepMismatch) return 'Số này không hợp lệ';
+  return el.validationMessage||'Giá trị chưa hợp lệ';
+}
+function clearFieldErr(el){ el.classList.remove('bad'); el.removeAttribute('aria-invalid'); el._err?.remove(); el._err=null; }
+let firstBad=null;
+document.addEventListener('invalid',e=>{
+  const el=e.target; e.preventDefault(); clearFieldErr(el);
+  el.classList.add('bad'); el.setAttribute('aria-invalid','true');
+  const m=document.createElement('div'); m.className='ferr'; m.setAttribute('role','alert');
+  m.innerHTML=ic.alert(14)+'<span></span>'; m.lastChild.textContent=fieldMsg(el);
+  // ô nằm trong hàng nguyên liệu (select + SL + nút xóa) thì đặt lời nhắn dưới cả hàng
+  const host=el.closest('.f')||el.parentElement; const row=el.closest('.f3');
+  if(row) row.after(m); else if(host.classList.contains('f')) host.append(m); else host.after(m); el._err=m;
+  if(!firstBad){ firstBad=el; requestAnimationFrame(()=>{ firstBad.focus({preventScroll:true}); firstBad.scrollIntoView({block:'center',behavior:'smooth'}); firstBad=null; }); }
+},true);
+// Bỏ hàng nguyên liệu thì bỏ luôn lời nhắn lỗi nằm dưới hàng đó
+document.addEventListener('click',e=>{ const x=e.target.closest?.('.f3 > .x'); const nx=x?.parentElement.nextElementSibling; if(nx?.classList.contains('ferr')) nx.remove(); },true);
+['input','change'].forEach(t=>document.addEventListener(t,e=>{ const el=e.target; if(el.classList?.contains('bad') && el.checkValidity()) clearFieldErr(el); },true));
 // Nhóm nhỏ dùng chung: khi quay lại app thì tải dữ liệu mới nhất (nếu không đang nhập form)
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && S && !U.sheet) refresh().then(render).catch(()=>{}); });
 boot();

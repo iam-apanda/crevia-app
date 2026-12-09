@@ -340,3 +340,12 @@ html.fest-xmas body{background:var(--p1)}
 .f label.upl-b,.upl-b{display:inline-flex;align-items:center;gap:6px;margin:0;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;background:var(--bg);color:var(--ink);border:1px solid var(--p2);cursor:pointer}
 .upl-b:active{background:var(--p3)}
 .toast{white-space:normal;width:max-content;max-width:calc(100% - 32px);text-align:center;line-height:1.4;border-radius:18px}
+
+/* Báo lỗi ô nhập: chỉ dùng màu của theme (ink + p3), cùng kiểu chữ và bo góc của app */
+.in.bad{border-color:var(--ink)}
+.in.bad::placeholder{color:var(--ink)}
+.ferr{display:flex;align-items:center;gap:6px;width:max-content;max-width:100%;margin:6px 0 2px;padding:5px 10px 5px 8px;border-radius:10px;background:var(--p3);color:var(--ink);font-size:12.5px;font-weight:600;line-height:1.35;animation:ferr .18s ease-out}
+.ferr svg{flex:none}
+.f > .ferr{margin-bottom:0}
+.f3 + .ferr{margin:-2px 0 10px}
+@keyframes ferr{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
