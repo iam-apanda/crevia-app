@@ -1,4 +1,4 @@
-/* CREVIA (Kho Nhà Làm) — giao diện (vanilla JS, không build). Dữ liệu lấy từ API của server.js. */
+/* Crevia — giao diện (vanilla JS, không build). Dữ liệu lấy từ API của server.js. */
 
 /* =========================================================
    1. BẢNG MÀU
@@ -61,8 +61,12 @@ let S = null; // dữ liệu từ server
 const U = {view:'home', homeTab:'feed', filter:'all', store:null, q:'', page:null, sheet:null, batch:1, back:null, anim:false, pl:{days:1, hours:4, goal:'balance'}};
 
 async function api(method, url, body){
-  const r = await fetch(url, method==='GET' ? {} : {method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{})});
+  let r;
+  // Lỗi mạng (mất Wi-Fi/4G, server tắt) → trình duyệt chỉ báo "Failed to fetch" bằng tiếng Anh: đổi sang lời dễ hiểu
+  try{ r = await fetch(url, method==='GET' ? {} : {method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{})}); }
+  catch{ throw new Error(navigator.onLine===false?'Điện thoại đang mất mạng. Kiểm tra Wi-Fi hoặc 4G rồi thử lại.':'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại sau ít phút.'); }
   const d = await r.json().catch(()=>({}));
+  if(!d.error) d.error = r.status===413?'Ảnh hoặc dữ liệu gửi lên quá lớn. Thử chọn ảnh nhỏ hơn.':r.status>=500?'Máy chủ đang bận, thử lại sau ít phút.':r.status===404?'Không tìm thấy dữ liệu này, có thể đã bị xóa.':undefined;
   // hết phiên giữa chừng → quay về màn đăng nhập
   if(r.status===401 && !url.startsWith('/api/auth/')){ S=null; U.sheet=null; U.page=null; boot(); }
   if(!r.ok) throw new Error(d.error || 'Có lỗi xảy ra, thử lại nhé');
@@ -250,7 +254,7 @@ function onboarding(){
     <h4 style="color:var(--ink)">${activeFestival()?"✦":"🌷"} Bắt đầu nào!</h4>
     <div style="font-size:13.5px;color:var(--sub);margin-bottom:10px">Kho đang trống. Thêm nguyên liệu đầu tiên, import từ file, hoặc dùng dữ liệu mẫu để xem thử.</div>
     <button class="primary" onclick="openMaterialForm()">${ic.plus(18)} Thêm nguyên liệu</button>
-    <div class="f2" style="margin-top:0"><button class="ghost" onclick="openImport()">Import CSV</button><button class="ghost" onclick="loadSample()">Dữ liệu mẫu</button></div>
+    <div class="f2" style="margin-top:0"><button class="ghost" onclick="openImport()">Nhập từ file CSV</button><button class="ghost" onclick="loadSample()">Dữ liệu mẫu</button></div>
   </div>`;
 }
 function loadSample(){act(()=>api('POST','/api/seed'),'Đã nạp dữ liệu mẫu')}
@@ -464,26 +468,26 @@ function vTheme(){
     <div class="pb">${avatarHTML('')}<div><div class="pt">${esc(p.name)}</div><div class="ps">${esc(p.handle)}</div></div>
     <span class="go" style="width:42px;height:42px;margin-left:auto">${ic.arrow(18)}</span></div></div>
 
-  <div class="lbl">Thanh thương hiệu<small>Ảnh cover, avatar tròn và tên hiển thị trên trang chủ.</small></div>
+  <div class="lbl">Thanh thương hiệu<small>Ảnh bìa, ảnh đại diện tròn và tên hiển thị trên trang chủ.</small></div>
   <div class="ed">
     <div class="f2" style="margin:8px 0 12px">
-      <label class="upl" style="flex-direction:column;text-align:center;gap:6px"><div class="pv" style="width:100%;height:56px">${p.cover?`<img src="${esc(p.cover)}">`:ic.image(22)}</div>Ảnh cover<input type="file" accept="image/*" hidden onchange="setProfileImg(this,'cover',1600)"></label>
-      <label class="upl" style="flex-direction:column;text-align:center;gap:6px"><div class="pv" style="border-radius:50%;width:56px;height:56px">${p.avatar?`<img src="${esc(p.avatar)}">`:ic.camera(22)}</div>Avatar<input type="file" accept="image/*" hidden onchange="setProfileImg(this,'avatar',480)"></label>
+      <label class="upl" style="flex-direction:column;text-align:center;gap:6px"><div class="pv" style="width:100%;height:56px">${p.cover?`<img src="${esc(p.cover)}">`:ic.image(22)}</div>Ảnh bìa<input type="file" accept="image/*" hidden onchange="setProfileImg(this,'cover',1600)"></label>
+      <label class="upl" style="flex-direction:column;text-align:center;gap:6px"><div class="pv" style="border-radius:50%;width:56px;height:56px">${p.avatar?`<img src="${esc(p.avatar)}">`:ic.camera(22)}</div>Ảnh đại diện<input type="file" accept="image/*" hidden onchange="setProfileImg(this,'avatar',480)"></label>
     </div>
     <div class="f"><label>Tên thương hiệu / tên bạn</label><input class="in" maxlength="80" value="${esc(p.name)}" onchange="saveProfile({name:this.value})"></div>
     <div class="f2"><div class="f"><label>Tên người dùng</label><input class="in" maxlength="60" value="${esc(p.handle)}" onchange="saveProfile({handle:this.value})"></div>
     <div class="f"><label>Giới thiệu ngắn</label><input class="in" maxlength="300" value="${esc(p.bio)}" onchange="saveProfile({bio:this.value})"></div></div>
-    ${p.cover||p.avatar?`<button class="link-btn" onclick="saveProfile({cover:null,avatar:null},'Đã dùng lại ảnh mặc định')">↺ Dùng lại cover & avatar mặc định</button>`:''}
+    ${p.cover||p.avatar?`<button class="link-btn" onclick="saveProfile({cover:null,avatar:null},'Đã dùng lại ảnh mặc định')">↺ Dùng lại ảnh bìa và ảnh đại diện mặc định</button>`:''}
   </div>
 
-  <div class="lbl">Theme lễ hội<small>Tự đổi màu trong dịp lễ, hết dịp tự quay về bảng màu bạn chọn bên dưới.</small></div>
+  <div class="lbl">Giao diện lễ hội<small>Tự đổi màu trong dịp lễ, hết dịp tự quay về bảng màu bạn chọn bên dưới.</small></div>
   <div style="margin-top:8px">${FESTIVALS.map(f=>{const on=F?.id===f.id;return `<div class="pal ${on?'on':''}" style="cursor:default">
     <div class="sw">${['p1','p2','p3','p4'].map(k=>`<i style="background:${f[k]}"></i>`).join('')}<i style="background:${f.ink}"></i></div>
     <div><div class="pn" style="color:${f.ink}">${f.emoji} ${f.name}</div><div class="pm">${fmtMD(f.from)} → ${fmtMD(f.to)} · ${on?'<b style="color:var(--ink)">đang bật</b>':'tự bật khi đến dịp'}</div></div></div>`}).join('')}</div>
-  <label class="toggle"><input type="checkbox" ${S.profile.festival!==false?'checked':''} onchange="saveFestival(this.checked)"><span></span>Tự đổi theme vào dịp lễ</label>
+  <label class="toggle"><input type="checkbox" ${S.profile.festival!==false?'checked':''} onchange="saveFestival(this.checked)"><span></span>Tự đổi giao diện vào dịp lễ</label>
 
   <div class="lbl">Bảng màu có sẵn<small>Đổi cả màu chữ nhấn và màu pattern cùng lúc.</small></div>
-  ${F?`<div class="note" style="margin:8px 16px">${F.emoji} Đang dùng theme ${F.name} đến ${fmtMD(F.to)}. Bảng màu bạn chọn ở đây sẽ được lưu và tự dùng lại sau dịp lễ.</div>`:''}
+  ${F?`<div class="note" style="margin:8px 16px">${F.emoji} Đang dùng giao diện ${F.name} đến ${fmtMD(F.to)}. Bảng màu bạn chọn ở đây sẽ được lưu và tự dùng lại sau dịp lễ.</div>`:''}
   <div style="margin-top:8px">${PALETTES.map((P,i)=>`<button class="pal ${t.text===i&&t.pattern===i?'on':''}" onclick="setTheme(${i},${i})">
     <div class="sw">${['p1','p2','p3','p4'].map(k=>`<i style="background:${P[k]}"></i>`).join('')}</div>
     <div><div class="pn" style="color:${P.ink}">${P.emoji} ${P.name}</div><div class="pm">${P.mood}</div></div>
@@ -509,7 +513,7 @@ function setTheme(text,pattern){
 }
 function saveProfile(b,msg){act(()=>api('PUT','/api/profile',b),msg)}
 async function setProfileImg(input,key,max){const f=input.files[0];input.value='';if(!f)return;
-  try{const d=await readImg(f,max);await act(()=>api('PUT','/api/profile',{[key]:d}),'Đã cập nhật '+(key==='cover'?'ảnh cover':'avatar'))}catch(e){toast(e.message)}}
+  try{const d=await readImg(f,max);await act(()=>api('PUT','/api/profile',{[key]:d}),'Đã cập nhật '+(key==='cover'?'ảnh bìa':'ảnh đại diện'))}catch(e){toast(e.message)}}
 
 /* =========================================================
    10. SHEETS — thêm / sửa / chi tiết
@@ -519,7 +523,7 @@ function openAdd(){sheet(()=>`<h2>Thêm mới</h2><div class="lead">Bạn muốn
      ['openProductForm()',ic.gift,'Tạo thành phẩm','Định mức nguyên liệu + thời gian làm'],
      ['openReceiptForm()',ic.receipt,'Thêm hóa đơn mua','Chụp hóa đơn, lưu địa chỉ, tự cộng kho'],
      ['openPlanner()',ic.clock,'Lên kế hoạch làm đồ','Gợi ý món theo kho và thời gian rảnh'],
-     ['openImport()',ic.file,'Import từ file','CSV / Excel (lưu dạng CSV)']]
+     ['openImport()',ic.file,'Nhập từ file','CSV / Excel (lưu dạng CSV)']]
    .map(([f,i,t,s])=>`<button class="opt" onclick="${f}"><span class="oi">${i(22)}</span><span><b>${t}</b><small>${s}</small></span></button>`).join('')}`)}
 
 const needMaterials = `<div class="note">Bạn cần thêm ít nhất 1 nguyên liệu trước. <a class="link-btn" style="display:inline" onclick="openMaterialForm()">Thêm nguyên liệu →</a></div>`;
@@ -671,7 +675,7 @@ function delStore(id){if(!confirm('Xóa nơi mua này? Nguyên liệu và hóa �
 
 /* --- import CSV --- */
 let PENDING=[];
-function openImport(){PENDING=[];sheet(()=>`<h2>Import nguyên liệu</h2><div class="lead">Từ Excel/Google Sheets: <b>File → Lưu dạng CSV (UTF-8)</b>, rồi chọn file ở đây.</div>
+function openImport(){PENDING=[];sheet(()=>`<h2>Nhập nguyên liệu từ file</h2><div class="lead">Từ Excel/Google Sheets: <b>File → Lưu dạng CSV (UTF-8)</b>, rồi chọn file ở đây.</div>
   <div class="note">Các cột: <code>ten</code> <code>don_vi</code> <code>so_luong</code> <code>gia</code> <code>toi_thieu</code> <code>noi_mua</code> <code>dia_chi</code><br>Trùng tên → cộng thêm số lượng.</div>
   <label class="upl"><div class="pv">${ic.file(24)}</div><span>Chọn file .csv<small>Xem trước trước khi nhập</small></span><input type="file" accept=".csv,text/csv" hidden onchange="readCSV(this)"></label>
   <div id="csvPrev"></div>
@@ -854,7 +858,7 @@ function authShell(inner){
   applyTheme(AUTH.brand.theme);
   $('#app').innerHTML=`<div class="scroll" style="padding-bottom:30px"><div class="cover" style="height:170px">${coverPattern()}
     ${activeFestival()?`<span class="fest-badge">✦ ${activeFestival().greet||activeFestival().name}</span>`:''}</div>
-    <div class="auth"><div class="auth-logo">${crevMark(56,'CREVIA')}</div><div class="brand-name" style="margin-top:6px">${esc(AUTH.brand.name)}</div>${inner}</div>
+    <div class="auth"><div class="auth-logo">${crevMark(56,'Crevia')}</div><div class="brand-name" style="margin-top:6px">${esc(AUTH.brand.name)}</div>${inner}</div>
     ${crevSign()}</div>`;
 }
 function renderSetup(){
@@ -907,7 +911,7 @@ async function boot(){
     if(st.user){ AUTH=null; await refresh(); render(); return; }
     AUTH={...st, pick: st.members.length===1 ? st.members[0].id : (AUTH?.pick||null)};
     st.setup ? renderSetup() : renderLogin();
-  }catch(e){ $('#app').innerHTML=`<div class="empty" style="margin:auto">Không kết nối được server.<br>Kiểm tra lệnh <code>npm start</code> còn chạy không.<br><br><button class="ghost" style="width:auto;padding:10px 18px" onclick="boot()">Thử lại</button></div>`; }
+  }catch(e){ $('#app').innerHTML=`<div class="empty" style="margin:auto">Không kết nối được máy chủ.<br>Kiểm tra mạng (Wi-Fi hoặc 4G) rồi thử lại.<br><br><button class="ghost" style="width:auto;padding:10px 18px" onclick="boot()">Thử lại</button></div>`; }
 }
 // Báo lỗi ô nhập theo theme thay cho bong bóng mặc định của trình duyệt (tiếng Anh, màu hệ điều hành)
 function fieldMsg(el){

@@ -1,6 +1,50 @@
-# Kho Nhà Làm
+# Crevia
 
-Quản lý nguyên liệu, thành phẩm, hóa đơn và kế hoạch làm đồ handmade, có đăng nhập cho nhóm nhỏ. Có 2 cách chạy:
+Quản lý nguyên liệu, thành phẩm, hóa đơn và kế hoạch làm đồ handmade, có đăng nhập cho nhóm nhỏ.
+
+**Địa chỉ:** https://crevia-app.vercel.app (địa chỉ cũ kho-nha-lam.vercel.app đã ngừng dùng).
+
+## Hướng dẫn sử dụng
+
+### Trên điện thoại
+
+1. **Mở app:** vào https://crevia-app.vercel.app bằng Safari (iPhone) hoặc Chrome (Android).
+2. **Thêm vào màn hình chính** để mở như app thật, toàn màn hình:
+   - iPhone: nút **Chia sẻ** → **Thêm vào MH chính**.
+   - Android: menu **⋮** → **Cài đặt ứng dụng** (hoặc **Thêm vào màn hình chính**).
+   - Nếu đã thêm từ địa chỉ cũ, hãy xóa biểu tượng cũ rồi thêm lại.
+3. **Đăng nhập:** chọn tên của bạn, nhập mã PIN. App nhớ đăng nhập 30 ngày trên mỗi thiết bị.
+4. **Thanh điều hướng dưới cùng:**
+   - **Kho:** tồn kho từng nguyên liệu. Nút **＋** để thêm. Bấm vào một nguyên liệu để sửa, cộng/trừ nhanh, xem đã dùng ở thành phẩm nào.
+   - **Thành phẩm:** khai báo nguyên liệu cần cho 1 sản phẩm và thời gian làm. Ghi **lô sản xuất** để app tự trừ kho.
+   - **Hóa đơn:** **Chụp ảnh** (mở camera) hoặc **Thư viện** (chọn ảnh có sẵn), chọn nơi mua, nhập số lượng và đơn giá. Lưu hóa đơn thì kho tự cộng.
+   - **Kế hoạch:** nhập số ngày và số giờ rảnh mỗi ngày, chọn kiểu ưu tiên, app gợi ý món nên làm và nguyên liệu cần mua thêm.
+   - **Bảng tin:** ai trong nhóm vừa thêm, nhập, làm gì.
+5. **Dùng ở đâu cũng được:** chỉ cần Wi-Fi hoặc 4G, không cần bật máy tính.
+
+### Trên máy tính
+
+- Mở https://crevia-app.vercel.app bằng Chrome, Edge hoặc Safari. Dữ liệu dùng chung với điện thoại.
+- Muốn có biểu tượng riêng: Chrome/Edge bấm biểu tượng **Cài đặt** ở cuối thanh địa chỉ.
+- Máy tính tiện cho các việc nhập nhiều:
+  - **Nhập nguyên liệu từ file:** trong Excel chọn *File → Lưu dạng CSV UTF-8*, rồi **Nhập dữ liệu** trên trang chủ. Trùng tên thì cộng dồn.
+  - **Xuất bản sao lưu (JSON):** màn **Giao diện**.
+  - **Quản lý thành viên:** **Giao diện → Nhóm của bạn**.
+
+### Khi gặp lỗi
+
+| App báo | Nguyên nhân thường gặp | Cách xử lý |
+|---|---|---|
+| *Bạn chưa điền ô này*, *Hãy nhập số lượng*… (khung màu dưới ô) | Ô bắt buộc còn trống hoặc sai định dạng | Điền ô được đánh dấu, lời nhắn tự biến mất |
+| *Không kết nối được máy chủ* | Mạng chập chờn, hoặc đang mở bản chạy trên máy mà server đã tắt | Kiểm tra Wi-Fi/4G rồi bấm lưu lại. Dữ liệu trong form vẫn còn |
+| *Điện thoại đang mất mạng* | Không có Wi-Fi/4G | Bật lại mạng rồi thử lại |
+| *Máy chủ đang bận* | Supabase vừa khởi động lại hoặc đang tạm dừng (gói miễn phí tạm dừng project khi lâu không dùng) | Đợi ít phút. Nếu vẫn lỗi: mở dashboard Supabase và bật lại project |
+| *Ảnh hoặc dữ liệu gửi lên quá lớn* | Ảnh quá nặng | Chọn ảnh khác hoặc chụp lại |
+| *Phiên đăng nhập đã hết* | Quá 30 ngày, hoặc PIN vừa được đổi/đặt lại | Đăng nhập lại |
+
+## Cách chạy
+
+Có 2 cách chạy:
 
 | | Trên mạng (Vercel + Supabase) | Trên máy tính (localhost) |
 |---|---|---|
@@ -13,10 +57,10 @@ Hai cách dùng cùng một mã nguồn. App tự chọn theo biến môi trư�
 
 Cần Node.js 22 trở lên.
 
-## Triển khai lên Vercel + Supabase
+### Triển khai lên Vercel + Supabase
 
 1. **Tạo database Supabase.**
-   - **Cách dễ nhất:** trong Vercel, mở project → **Storage** → **Create Database** → **Supabase**, chọn vùng **Singapore**. Vercel tự thêm các biến `POSTGRES_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` vào project.
+   - **Cách dễ nhất:** trong Vercel, mở project **crevia** → **Storage** → **Create Database** → **Supabase**, chọn vùng **Singapore**. Vercel tự thêm các biến `POSTGRES_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` vào project.
    - **Cách khác:** tạo project ở supabase.com (vùng Singapore), rồi tự thêm 3 biến dưới đây trong **Vercel → Settings → Environment Variables**.
 2. **Triển khai lại** project (Deployments → Redeploy), hoặc đẩy code mới lên GitHub.
 3. **Mở trang web** và tạo nhóm như lần đầu. Bảng và bucket ảnh được tạo tự động ở lần chạy đầu tiên.
@@ -30,12 +74,12 @@ Cần Node.js 22 trở lên.
 **Lưu ý:**
 - **Khóa bí mật:** khóa `service_role`/secret chỉ đặt trong biến môi trường của Vercel. Không đưa vào code hay gửi qua chat.
 - **Data API của Supabase:** các bảng đều bật Row Level Security mà không có policy nào, nên Data API (REST) của Supabase không đọc được dữ liệu. Chỉ server của app (kết nối thẳng vào database) mới đọc và ghi.
-- **Ảnh:** ảnh nằm trong bucket riêng tư `kho-nha-lam`. Ai muốn xem ảnh phải đăng nhập app.
+- **Ảnh:** ảnh nằm trong bucket riêng tư `kho-nha-lam` (tên đặt từ khi app còn tên cũ, giữ nguyên để không phải chuyển lại ảnh). Ai muốn xem ảnh phải đăng nhập app.
 - **Vùng máy chủ:** hàm của Vercel chạy ở Singapore (`sin1`, khai báo trong `vercel.json`). Đặt Supabase cùng vùng để app nhanh.
 - **Gói miễn phí của Supabase:** project có thể bị tạm dừng nếu lâu không dùng. Mở dashboard Supabase để bật lại.
 - **Kích thước gửi lên:** mỗi lần gửi tối đa khoảng 4 MB, giới hạn của Vercel. Ảnh đã được thu nhỏ trên điện thoại trước khi gửi nên đủ dùng.
 
-### Chuyển dữ liệu từ bản cũ trên máy
+#### Chuyển dữ liệu từ bản cũ trên máy
 
 Nếu đã dùng bản cũ (file `data/app.db`), chạy một lần để chuyển dữ liệu, ảnh và tài khoản (giữ nguyên PIN):
 
@@ -51,7 +95,7 @@ node --env-file=.env.local scripts/import-sqlite.js
 - **File chứa khóa bí mật:** `.env.local` có khóa bí mật và đã nằm trong `.gitignore`. Xóa file này khi chuyển xong.
 - **Chuyển vào database trên máy:** bỏ `--env-file` đi (dùng `npm run import:sqlite`).
 
-## Chạy trên máy
+### Chạy trên máy
 
 ```powershell
 npm install
@@ -76,16 +120,14 @@ Các tùy chọn:
 | `HOST` | `0.0.0.0` | Đặt `127.0.0.1` nếu chỉ dùng trên máy tính, không cho điện thoại truy cập |
 | `DATA_DIR` | `./data` | Thư mục lưu database và ảnh khi chạy trên máy |
 
-## Dùng trên điện thoại
+## Ảnh trên điện thoại
 
-- **Thêm vào màn hình chính:** Safari bấm nút Chia sẻ → *Thêm vào MH chính*. Chrome bấm menu ⋮ → *Thêm vào màn hình chính*. App mở toàn màn hình, có biểu tượng riêng. Nếu đã thêm từ trước khi có biểu tượng mới, hãy xóa và thêm lại.
 - **Ảnh từ kho ảnh:** mọi ô ảnh đều chọn được ảnh có sẵn trong máy hoặc chụp mới. Ô ảnh hóa đơn có 2 nút riêng: **Chụp ảnh** (mở camera sau) và **Thư viện**. Ảnh được thu nhỏ trên điện thoại trước khi gửi lên.
 - **Ảnh không mở được:** app báo lý do và cách khắc phục (file không phải ảnh, file hỏng, ảnh quá 40 MB, ảnh chưa tải xong từ iCloud/Google Photos, ảnh HEIC/HEIF trình duyệt không đọc được). Với ảnh HEIC trên iPhone: *Cài đặt › Camera › Định dạng › Tương thích nhất*.
 - **Giới hạn:**
   - Mỗi lần chỉ chọn 1 ảnh.
   - App web chỉ đọc được ảnh bạn tự chọn, không tự đồng bộ cả thư viện ảnh.
   - Khi chạy trên máy (HTTP trong mạng nhà), Android chỉ tạo được lối tắt. Bản trên Vercel có HTTPS, nên Android cài được như app.
-- **Dùng khi ra ngoài (4G, mạng khác):** dùng bản trên Vercel. Bản này mở công khai trên internet và chỉ được bảo vệ bằng mã PIN, nên mỗi người hãy đặt PIN dài hơn 4 số.
 
 ## Đăng nhập nhóm
 
@@ -106,7 +148,7 @@ Mỗi người chọn tên mình rồi nhập mã PIN. Nếu nhóm chỉ có 1 n
 | Việc | Chủ xưởng | Thành viên |
 |---|---|---|
 | Xem và sửa kho, thành phẩm, hóa đơn, kế hoạch | ✓ | ✓ |
-| Đổi giao diện chung (cover, avatar, tên thương hiệu, bảng màu, bật/tắt theme lễ hội) | ✓ | ✓ |
+| Đổi giao diện chung (ảnh bìa, ảnh đại diện, tên thương hiệu, bảng màu, bật/tắt giao diện lễ hội) | ✓ | ✓ |
 | Xuất bản sao lưu | ✓ | ✓ |
 | Đổi mã PIN của chính mình | ✓ | ✓ |
 | Thêm thành viên, đổi tên, đổi quyền, đặt lại PIN, xóa khỏi nhóm | ✓ | |
@@ -133,7 +175,7 @@ Bảng tin ghi rõ ai đã thêm nguyên liệu, nhập hóa đơn hay làm hàn
 - **Bản trên Vercel:** chạy HTTPS, cookie đăng nhập có thêm cờ `Secure`. Ai có đường dẫn cũng thấy được màn đăng nhập và danh sách tên thành viên, nên mã PIN là lớp bảo vệ duy nhất: hãy đặt PIN từ 6 ký tự trở lên.
 - **Bản chạy trên máy:** chạy HTTP trong mạng nhà, nên chỉ dùng ở mạng nhà hoặc xưởng. Ở mạng công cộng, hãy đặt `HOST=127.0.0.1`.
 
-## Bảng màu và theme lễ hội
+## Bảng màu và giao diện lễ hội
 
 ### 6 bảng màu
 
@@ -156,11 +198,11 @@ Ghi chú về nguồn mã màu:
 - **Trà Mơ:** theo màu các hình tròn trong ảnh, vì mã in kèm ảnh không khớp với màu hiển thị.
 - **Khoai Môn, Mây Chiều:** toàn tông nhạt, nên chữ nhấn dùng màu đen.
 
-### Theme lễ hội
+### Giao diện lễ hội
 
-Trong khoảng ngày lễ, app tự chuyển sang theme lễ hội. Hết dịp, app tự quay về bảng màu nhóm đã chọn. Bảng màu đã chọn không bị thay đổi: nếu đổi bảng màu trong dịp lễ, app lưu lại và dùng sau dịp lễ.
+Trong khoảng ngày lễ, app tự chuyển sang giao diện lễ hội. Hết dịp, app tự quay về bảng màu nhóm đã chọn. Bảng màu đã chọn không bị thay đổi: nếu đổi bảng màu trong dịp lễ, app lưu lại và dùng sau dịp lễ.
 
-- **Tắt/bật:** màn **Giao diện → Theme lễ hội → Tự đổi theme vào dịp lễ**. Cài đặt này dùng chung cho cả nhóm.
+- **Tắt/bật:** màn **Giao diện → Giao diện lễ hội → Tự đổi giao diện vào dịp lễ**. Cài đặt này dùng chung cho cả nhóm.
 - **Ngày tính theo:** giờ của điện thoại hoặc máy đang mở app.
 
 Hiện có:
@@ -169,13 +211,13 @@ Hiện có:
 |---|---|---|
 | 🎄 Giáng sinh | 1/12 – 31/12 | Marshmallow #FFFBE9 · Ribbon #8F0500 · Garland #044529 · Sugar Cookie #FFECC5 · Hot Cacao #562400 |
 
-Theme lễ hội là một bộ giao diện riêng, không chỉ đổi màu. Với Giáng sinh:
+Giao diện lễ hội là một bộ giao diện riêng, không chỉ đổi màu. Với Giáng sinh:
 
-- **Nền và chữ:** nền Marshmallow thay trắng, chữ Hot Cacao thay đen và xám. Theme chỉ dùng đúng 5 mã trên.
+- **Nền và chữ:** nền Marshmallow thay trắng, chữ Hot Cacao thay đen và xám. Giao diện này chỉ dùng đúng 5 mã trên.
 - **Cover vẽ riêng:** trời Garland có tuyết rơi, dây cờ đỏ trắng, trăng, đồi tuyết, cây thông.
 - **Trang trí:** lời chúc "✦ Giáng sinh an lành", bông tuyết cạnh tên thương hiệu, viền kẹo gậy dưới thanh tab, nút có đường khâu như ruy băng.
 
-Ảnh cover và avatar nhóm đã tải lên vẫn giữ nguyên trong dịp lễ.
+Ảnh bìa và ảnh đại diện nhóm đã tải lên vẫn giữ nguyên trong dịp lễ.
 
 **Đổi ngày hoặc thêm dịp lễ mới:** sửa danh sách `FESTIVALS` ở đầu [public/app.js](public/app.js). Ví dụ:
 
@@ -208,7 +250,7 @@ Theme lễ hội là một bộ giao diện riêng, không chỉ đổi màu. V�
 
 - **Kho nguyên liệu:**
   - Tồn kho, đơn vị, giá, mức tối thiểu (cảnh báo sắp hết), nơi mua, ảnh.
-  - Import từ CSV (trong Excel, lưu dạng CSV UTF-8). Trùng tên thì cộng dồn.
+  - Nhập từ file CSV (trong Excel, lưu dạng CSV UTF-8). Trùng tên thì cộng dồn.
 - **Thành phẩm:**
   - Định mức nguyên liệu cho 1 sản phẩm, thời gian làm, giá bán, giá vốn, lãi.
   - "Lô sản xuất" ghi nhận đã làm n sản phẩm và tự trừ kho. Nếu thiếu nguyên liệu thì không trừ gì.
@@ -219,7 +261,7 @@ Theme lễ hội là một bộ giao diện riêng, không chỉ đổi màu. V�
   - Gợi ý món theo kho còn lại, thời gian rảnh (số ngày × giờ/ngày) và lịch sử làm.
   - 4 kiểu ưu tiên: Cân bằng, Lãi cao, Món quen tay, Dọn kho.
   - App chia lịch theo ngày, báo nguyên liệu nên mua thêm và món sắp làm được. Bấm "Xong 1" để trừ kho.
-- **Giao diện và nhóm:** ảnh cover, avatar tròn, tên thương hiệu, 6 bảng màu, theme lễ hội, quản lý thành viên.
+- **Giao diện và nhóm:** ảnh bìa, ảnh đại diện tròn, tên thương hiệu, 6 bảng màu, giao diện lễ hội, quản lý thành viên.
 
 ## Cấu trúc
 
