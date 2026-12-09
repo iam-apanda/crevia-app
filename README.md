@@ -279,7 +279,7 @@ lib/sql.js       kết nối Postgres: Supabase (thư viện postgres) hoặc PG
 lib/images.js    lưu ảnh: Supabase Storage hoặc thư mục data/uploads
 scripts/         import-sqlite.js: chuyển dữ liệu từ bản cũ (SQLite)
 vercel.json      cấu hình Vercel: thư mục tĩnh public/, vùng Singapore, chuyển /api/* về api/index.js
-public/          giao diện: index.html, styles.css, app.js (vanilla JS, không cần build), biểu tượng PNG/SVG
+public/          giao diện: index.html, styles.css, app.js (vanilla JS, không cần build), brand.js (logo CREVIA vẽ theo màu theme), icon PNG/SVG
 test/            test API và đăng nhập (npm test)
 demo/            bản demo UI/UX ban đầu (chỉ để tham khảo, vẫn dùng bảng màu cũ)
 ```

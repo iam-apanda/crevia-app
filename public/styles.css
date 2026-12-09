@@ -383,14 +383,6 @@ html.fest-xmas body{background:var(--p1)}
 .low-tag{position:absolute;top:8px;left:8px;background:var(--ink);color:var(--bg);font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px}
 .fest-xmas .mcard{border:1.5px dashed var(--ink)}
 
-/* ---------- CREVIA: logo, chữ ký nhỏ, màn chờ tải ---------- */
-.crev-mark,.crev-word{flex-shrink:0}
-.crev-foot{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:12.5px;padding:28px 16px 12px}
-.boot{margin:auto;display:grid;place-items:center}
-.boot .ly{opacity:0;animation:ly .36s ease forwards}
-.boot .ly2{animation-delay:.12s}.boot .ly3{animation-delay:.24s}.boot .ly4{animation-delay:.36s}
-@keyframes ly{to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.boot .ly{animation:none;opacity:1}}
 
 /* Báo lỗi ô nhập: chỉ dùng màu của theme (ink + p3), cùng kiểu chữ và bo góc của app */
 .in.bad{border-color:var(--ink)}
@@ -414,3 +406,12 @@ html.fest-xmas body{background:var(--p1)}
 .qr-note + .primary,.qr-note + .ghost{margin-top:14px}
 /* Ảnh đại diện shop ở màn đăng nhập: cùng cỡ với khung logo, tròn như ở trang chủ */
 .auth-av{box-shadow:0 8px 24px -10px rgba(0,0,0,.2)}
+
+/* Logo CREVIA (public/brand.js): màn chờ tải, chân màn đăng nhập, cuối trang Giao diện */
+.crev-mark,.crev-word{display:block;flex:none}
+.boot{margin:auto;display:grid;place-items:center}
+.mk-l{opacity:0;animation:mk-in .36s ease-out forwards}
+@keyframes mk-in{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.mk-l{animation:none;opacity:1}}
+.crev-sign{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);margin-top:34px}
+.crev-foot{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--muted);font-size:12.5px;padding:0 16px 34px}

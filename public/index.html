@@ -9,27 +9,15 @@
 <meta name="apple-mobile-web-app-title" content="Crevia">
 <title>Crevia</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<div class="stage"><div class="app" id="app">
-  <!-- Màn chờ tải: mark CREVIA 48 px, 4 lớp hiện dần từ trên xuống -->
-  <div class="boot" role="status" aria-label="Đang tải">
-    <svg class="crev-mark" width="48" height="48" viewBox="9 12 96 96" aria-hidden="true"><defs>
-      <clipPath id="bootc"><circle cx="57" cy="60" r="46"/></clipPath>
-      <mask id="bootm" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120"><rect width="120" height="120" fill="#fff"/><circle cx="101" cy="52" r="20" fill="#000"/></mask></defs>
-      <g mask="url(#bootm)"><g clip-path="url(#bootc)">
-        <rect class="ly ly1" width="120" height="120" style="fill:var(--p3)"/>
-        <path class="ly ly2" d="M0 44C30 24 62 66 120 34V120H0Z" style="fill:var(--p1)"/>
-        <path class="ly ly3" d="M0 66C32 46 70 90 120 56V120H0Z" style="fill:var(--p2)"/>
-        <path class="ly ly4" d="M0 86C34 68 74 104 120 76V120H0Z" style="fill:var(--ink)"/>
-      </g></g></svg>
-  </div>
-</div></div>
+<div class="stage"><div class="app" id="app"><div class="boot" role="status" aria-label="Đang tải"></div></div></div>
+<script src="/brand.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
