@@ -886,7 +886,7 @@ function renderLogin(){
     <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:14px">${memberAv(pick,'','width:72px;height:72px;font-size:28px')}<b>${esc(pick.name)}</b></div>
     <form onsubmit="doLogin(event)">
       <input type="text" name="username" value="${esc(pick.name)}" autocomplete="username" hidden>
-      <input class="in pin-in" style="text-align:center" name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••" required autofocus>
+      <input class="in pin-in" style="text-align:center" name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••••" required autofocus>
       <button class="primary" style="margin-top:16px">Đăng nhập</button>
       <button type="button" class="ghost" onclick="AUTH.pick=null;renderLogin()">Không phải ${esc(pick.name)}?</button>
     </form>`
