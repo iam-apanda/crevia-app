@@ -1,0 +1,843 @@
+/* Kho Nhà Làm — giao diện (vanilla JS, không build). Dữ liệu lấy từ API của server.js. */
+
+/* =========================================================
+   1. BẢNG MÀU
+   Mỗi theme CHỈ dùng đúng các mã trong `colors` (mã gốc của bảng màu).
+   Ngoài ra chỉ có màu trung tính: chữ đen TEXT, nền trắng WHITE và các tông xám cho đường kẻ / chữ phụ.
+   Vai trò: ink = chữ nhấn · p1 = nút / thanh tồn kho · on1 = chữ trên nút · p2..p4 = pattern, thẻ, nền nhạt.
+   Bảng màu toàn tông nhạt (không có màu đủ đậm để đọc được) thì chữ nhấn dùng TEXT.
+   ========================================================= */
+const TEXT='#1C1C1E', WHITE='#FFFFFF';
+const PALETTES = [
+  // Lấy mẫu từ ảnh kem hồng (ảnh không ghi mã màu)
+  {name:'Dâu Kem',    mood:'Ngọt ngào · nữ tính',  emoji:'🍓', colors:['#A85B67','#E29AA5','#F4C6CD','#FBE3E6','#FFF6F7'],
+   ink:'#A85B67', p1:'#E29AA5', on1:WHITE, p2:'#F4C6CD', p3:'#FBE3E6', p4:'#FFF6F7'},
+  // 香芋甜筒
+  {name:'Khoai Môn',  mood:'Mơ mộng · lãng mạn',  emoji:'🍠', colors:['#FEF3FF','#EDE1F8','#D6C2EB','#F3CDE2'],
+   ink:TEXT, p1:'#D6C2EB', on1:TEXT, p2:'#F3CDE2', p3:'#EDE1F8', p4:'#FEF3FF'},
+  // 云裳残阳
+  {name:'Mây Chiều',  mood:'Ấm áp · hoài niệm',   emoji:'🌅', colors:['#F2F0DC','#F0E0B8','#FAE8D9','#F2C4B4'],
+   ink:TEXT, p1:'#F2C4B4', on1:TEXT, p2:'#F0E0B8', p3:'#FAE8D9', p4:'#F2F0DC'},
+  // Mint chocolate
+  {name:'Mint Socola',mood:'Điềm tĩnh · tinh tế', emoji:'🍫', colors:['#684F48','#D6E9ED','#CCD6D6','#F9E7C7'],
+   ink:'#684F48', p1:'#684F48', on1:WHITE, p2:'#CCD6D6', p3:'#D6E9ED', p4:'#F9E7C7'},
+  // 泰兰德夏
+  {name:'Hạ Thủy Thủ', mood:'Cổ điển · mạnh mẽ',  emoji:'⚓', colors:['#02314B','#679CBE','#FFF1D6','#C21121'],
+   ink:'#02314B', p1:'#C21121', on1:'#FFF1D6', p2:'#679CBE', p3:'#FFF1D6', p4:'#FFF1D6'},
+  // 杏心露茶 — mã hex in trong ảnh không khớp màu hình tròn; đây là màu của hình tròn
+  {name:'Trà Mơ',      mood:'Ấm cúng · mộc mạc',  emoji:'🍑', colors:['#A34848','#F2D48F','#FDF5DA','#8A9D72'],
+   ink:'#A34848', p1:'#8A9D72', on1:TEXT, p2:'#F2D48F', p3:'#FDF5DA', p4:'#FDF5DA'},
+];
+/* Theme lễ hội: tự bật trong khoảng ngày cố định (tháng, ngày — tính theo giờ máy),
+   hết dịp thì tự quay về bảng màu người dùng đã chọn. Thêm dịp mới chỉ cần thêm 1 dòng. */
+/* Theme lễ hội là một bộ giao diện riêng: ghi đè cả nền, chữ, đường kẻ (không dùng xám/trắng trung tính),
+   có cover vẽ riêng (cover) và class trang trí riêng trên <html> (cls). */
+const XMAS = {marshmallow:'#FFFBE9', ribbon:'#8F0500', garland:'#044529', cookie:'#FFECC5', cacao:'#562400'};
+const FESTIVALS = [
+  {id:'xmas', name:'Giáng sinh', greet:'Giáng sinh an lành', emoji:'🎄', from:[12,1], to:[12,31], mood:'Ấm áp · lấp lánh',
+   colors:Object.values(XMAS), cls:'fest-xmas', cover:()=>xmasCover(),
+   ink:XMAS.ribbon, p1:XMAS.garland, on1:XMAS.marshmallow, p2:XMAS.cookie, p3:XMAS.cookie, p4:XMAS.marshmallow,
+   base:{bg:XMAS.marshmallow, text:XMAS.cacao, sub:XMAS.cacao, muted:XMAS.cacao, line:XMAS.cookie, field:XMAS.cookie}},
+];
+const BASE = {bg:WHITE, text:TEXT, sub:'#555555', muted:'#8E8E93', line:'#ECECEF', field:'#F4F4F6'};
+// Chốt chặn: vai trò nào dùng mã ngoài bảng màu gốc thì báo ngay trong console
+[...PALETTES,...FESTIVALS].forEach(P=>{const ok=[...(P.base?[]:[TEXT,WHITE]),...P.colors].map(c=>c.toUpperCase());
+  Object.entries({ink:P.ink,p1:P.p1,on1:P.on1,p2:P.p2,p3:P.p3,p4:P.p4,...(P.base||{})}).forEach(([k,v])=>{
+    if(!ok.includes(v.toUpperCase())) console.warn(`Theme ${P.name}: ${k}=${v} không có trong bảng màu`);});
+});
+function activeFestival(d=new Date()){
+  if(S?.profile?.festival===false || AUTH?.brand?.festival===false) return null;
+  const md=(d.getMonth()+1)*100+d.getDate();
+  return FESTIVALS.find(f=>{const a=f.from[0]*100+f.from[1], b=f.to[0]*100+f.to[1]; return a<=b ? md>=a&&md<=b : md>=a||md<=b;}) || null;
+}
+const fmtMD = ([m,d]) => `${d}/${m}`;
+const DAY = 864e5;
+
+/* =========================================================
+   2. TRẠNG THÁI + API
+   ========================================================= */
+let S = null; // dữ liệu từ server
+const U = {view:'home', homeTab:'feed', filter:'all', q:'', page:null, sheet:null, batch:1, back:null, anim:false, pl:{days:1, hours:4, goal:'balance'}};
+
+async function api(method, url, body){
+  const r = await fetch(url, method==='GET' ? {} : {method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{})});
+  const d = await r.json().catch(()=>({}));
+  // hết phiên giữa chừng → quay về màn đăng nhập
+  if(r.status===401 && !url.startsWith('/api/auth/')){ S=null; U.sheet=null; U.page=null; boot(); }
+  if(!r.ok) throw new Error(d.error || 'Có lỗi xảy ra, thử lại nhé');
+  return d;
+}
+async function refresh(){ S = await api('GET','/api/state'); }
+// Gọi API → tải lại dữ liệu → vẽ lại. Trả về true nếu thành công.
+async function act(fn, okMsg){
+  try{ await fn(); await refresh(); render(); if(okMsg) toast(okMsg); return true; }
+  catch(e){ toast(e.message); return false; }
+}
+// Khóa nút gửi trong lúc chờ để tránh bấm 2 lần
+async function submitting(form, fn){
+  const btns = form.querySelectorAll('button'); btns.forEach(b=>b.disabled=true);
+  try{ return await fn(); } finally { btns.forEach(b=>b.disabled=false); }
+}
+
+/* =========================================================
+   3. TIỆN ÍCH
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const money = n => Math.round(n).toLocaleString('vi-VN') + 'đ';
+const num = n => (Math.round(n*100)/100).toLocaleString('vi-VN');
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mat = id => S.materials.find(x=>x.id===id);
+const prod = id => S.products.find(x=>x.id===id);
+const store = id => S.stores.find(x=>x.id===id);
+function ago(ts){const d=(Date.now()-ts)/1000; if(d<60)return'vừa xong'; if(d<3600)return Math.floor(d/60)+' phút'; if(d<86400)return Math.floor(d/3600)+' giờ'; if(d<86400*7)return Math.floor(d/86400)+' ngày'; return new Date(ts).toLocaleDateString('vi-VN');}
+function dur(m){m=Math.round(m);const h=Math.floor(m/60),mm=m%60; return [h?h+' giờ':'',mm?mm+' phút':''].filter(Boolean).join(' ') || '0 phút';}
+function canMake(p){ if(!p.recipe.length) return 0; return Math.min(...p.recipe.map(r=>{const m=mat(r.m);return m&&r.q>0?Math.floor(m.stock/r.q+1e-9):0}));}
+function cost(p){return p.recipe.reduce((s,r)=>{const m=mat(r.m);return s+(m?m.price*r.q:0)},0)}
+function low(m){return m.min>0 && m.stock<=m.min}
+function img(src, emoji, cls=''){return src?`<img src="${esc(src)}" alt="" loading="lazy">`:`<div class="ph ${cls}"><span>${emoji||'✿'}</span></div>`}
+function avatarHTML(cls){const p=S.profile;return `<div class="avatar ${cls}">${p.avatar?`<img src="${esc(p.avatar)}" alt="">`:esc((p.name||'?').trim()[0]||'?')}</div>`}
+/* Thành viên nhóm: avatar tròn chữ cái đầu, màu pastel cố định theo thứ tự tham gia */
+// avatar thành viên xoay vòng theo màu của theme đang dùng
+const MEMBER_COLORS=[['var(--p2)','var(--ink)'],['var(--p1)','var(--on1)'],['var(--p3)','var(--ink)']];
+const member = id => S?.members?.find(u=>u.id===id);
+const ROLE = r => r==='owner'?'Chủ xưởng':'Thành viên';
+function memberAv(u,cls='',style=''){return `<div class="avatar ${cls}" style="background:${MEMBER_COLORS[(u?.color||0)%3][0]};color:${MEMBER_COLORS[(u?.color||0)%3][1]};${style}">${esc((u?.name||'?').trim()[0]||'?').toUpperCase()}</div>`}
+function toast(t){const el=document.createElement('div');el.className='toast';el.textContent=t;$('#app').appendChild(el);el.onclick=()=>el.remove();setTimeout(()=>el.remove(),Math.max(2600,t.length*70))}
+// Nén ảnh ở trình duyệt trước khi gửi (giữ app nhẹ)
+/* Đọc ảnh người dùng chọn (kho ảnh hoặc camera), thu nhỏ rồi trả về JPEG. Lỗi thì báo rõ lý do + cách khắc phục. */
+const HEIC_HELP='Ảnh dạng HEIC/HEIF chưa mở được trên trình duyệt này. Cách khắc phục: chọn ảnh JPG/PNG khác, chụp màn hình ảnh đó rồi chọn ảnh chụp màn hình, hoặc đổi định dạng ảnh của camera sang JPG (iPhone: Cài đặt › Camera › Định dạng › Tương thích nhất).';
+function readImg(file,max=1200){return new Promise((res,rej)=>{
+  const heic=/hei[cf]/i.test(file.type)||/.hei[cf]$/i.test(file.name||'');
+  if(file.type && !file.type.startsWith('image/')) return rej(new Error(`"${file.name}" không phải là ảnh. Hãy chọn file ảnh JPG hoặc PNG.`));
+  if(file.size>40*1024*1024) return rej(new Error('Ảnh quá lớn (trên 40 MB). Hãy chọn ảnh nhỏ hơn hoặc chụp lại với độ phân giải thấp hơn.'));
+  const r=new FileReader();r.onerror=()=>rej(new Error('Không đọc được file ảnh. Có thể ảnh chưa tải xong từ iCloud/Google Photos: mở ảnh trong thư viện cho tải xong rồi chọn lại.'));
+  r.onload=()=>{const im=new Image();
+    im.onerror=()=>rej(new Error(heic?HEIC_HELP:'Ảnh này không mở được (file hỏng hoặc định dạng lạ). Hãy chọn ảnh JPG hoặc PNG khác.'));
+    im.onload=()=>{try{const s=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.82))}
+      catch(e){rej(new Error('Ảnh quá nặng để xử lý trên máy này. Hãy chọn ảnh nhỏ hơn.'))}};
+    im.src=r.result};
+  r.readAsDataURL(file)})}
+const mapUrl=s=>/^https?:/.test(s.address)?s.address:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(s.name+' '+s.address);
+
+/* Icons nét mảnh kiểu Threads */
+const I = (d,s=22,w=1.8)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ic = {
+  home:s=>I('<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',s),
+  box:s=>I('<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',s),
+  plus:s=>I('<path d="M12 5v14M5 12h14"/>',s,2.2),
+  gift:s=>I('<path d="M12 3c2 3 6 4 6 9a6 6 0 0 1-12 0c0-5 4-6 6-9z"/><path d="M12 21v-6"/>',s),
+  brush:s=>I('<circle cx="13.5" cy="6.5" r="1.3"/><circle cx="17.5" cy="10.5" r="1.3"/><circle cx="8.5" cy="7.5" r="1.3"/><circle cx="6.5" cy="12.5" r="1.3"/><path d="M12 2a10 10 0 0 0 0 20c1.4 0 2-1 2-2 0-.6-.3-1-.6-1.4-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a5 5 0 0 0 5-5C22 6 17.5 2 12 2z"/>',s),
+  search:s=>I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',s),
+  heart:s=>I('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',s),
+  heartF:s=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>`,
+  clock:s=>I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',s),
+  pin:s=>I('<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',s),
+  receipt:s=>I('<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',s),
+  camera:s=>I('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',s),
+  file:s=>I('<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',s),
+  back:s=>I('<path d="m15 18-6-6 6-6"/>',s,2.2),
+  x:s=>I('<path d="M18 6 6 18M6 6l12 12"/>',s,2),
+  arrow:s=>I('<path d="M5 12h14M13 6l6 6-6 6"/>',s,2),
+  minus:s=>I('<path d="M5 12h14"/>',s,2.4),
+  check:s=>I('<path d="m5 12 5 5 9-10"/>',s,2.4),
+  store:s=>I('<path d="M4 9 5 4h14l1 5M4 9v11h16V9M4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3"/><path d="M10 20v-5h4v5"/>',s),
+  edit:s=>I('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',s),
+  image:s=>I('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',s),
+  alert:s=>I('<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',s),
+  download:s=>I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',s),
+};
+
+/* =========================================================
+   4. THEME
+   ========================================================= */
+function applyTheme(t=S.profile.theme){
+  const F=activeFestival(); // dịp lễ đang diễn ra thì dùng theme lễ hội, không đụng vào lựa chọn đã lưu
+  const P=F||PALETTES[t.pattern]||PALETTES[0], T=F||PALETTES[t.text]||PALETTES[0], r=document.documentElement.style;
+  r.setProperty('--ink',T.ink);
+  ['p1','p2','p3','p4','on1'].forEach(k=>r.setProperty('--'+k,P[k]));
+  Object.entries(F?.base||BASE).forEach(([k,v])=>r.setProperty('--'+k,v));
+  const html=document.documentElement; FESTIVALS.forEach(f=>html.classList.toggle(f.cls,f===F));
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content',F?F.p1:P.p4);
+}
+/* Cover Giáng sinh — chỉ 5 màu: trời Garland, tuyết Marshmallow rơi, dây cờ Ribbon, đồi tuyết, thông, trăng Sugar Cookie */
+function xmasCover(){
+  const C=XMAS, tree=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})">
+    <rect x="-3" y="30" width="6" height="9" fill="${C.cacao}"/>
+    <path d="M0 -22 L18 8 H8 L22 32 H-22 L-8 8 H-18Z" fill="${C.garland}"/>
+    <path d="M0 -31 l3 7 7 0 -6 4 2 7 -6 -4 -6 4 2 -7 -6 -4 7 0z" fill="${C.cookie}"/>
+    <circle cx="-7" cy="14" r="2.6" fill="${C.ribbon}"/><circle cx="8" cy="22" r="2.6" fill="${C.ribbon}"/><circle cx="3" cy="2" r="2.2" fill="${C.cookie}"/></g>`;
+  const flags=Array.from({length:14},(_,i)=>{const x=i*30+6, y=10+Math.sin(i/13*Math.PI)*12;
+    return `<path d="M${x} ${y} h16 l-8 13z" fill="${i%2?C.marshmallow:C.ribbon}"/>`}).join('');
+  return `<svg class="pat" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice">
+    <defs><pattern id="snow" width="40" height="40" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="8" r="1.8" fill="${C.marshmallow}"/><circle cx="26" cy="20" r="1.2" fill="${C.marshmallow}"/><circle cx="16" cy="34" r="1.5" fill="${C.marshmallow}"/>
+      <animateTransform attributeName="patternTransform" type="translate" from="0 0" to="8 40" dur="7s" repeatCount="indefinite"/></pattern></defs>
+    <rect width="400" height="150" fill="${C.garland}"/>
+    <circle cx="335" cy="52" r="20" fill="${C.cookie}"/>
+    <rect width="400" height="150" fill="url(#snow)"/>
+    <path d="M0 10 Q200 34 400 10" stroke="${C.cookie}" stroke-width="1.5" fill="none"/>${flags}
+    <path d="M0 122 C 70 96, 140 126, 210 108 S 340 92, 400 110 V150 H0z" fill="${C.cookie}"/>
+    ${tree(60,88,.9)}${tree(110,100,.7)}${tree(285,86,.95)}${tree(240,104,.6)}
+    <path d="M0 134 C 90 116, 170 146, 260 128 S 370 120, 400 128 V150 H0z" fill="${C.marshmallow}"/>
+  </svg>`;
+}
+function coverPattern(){
+  const F=activeFestival(); if(F?.cover) return F.cover();
+  return `<svg class="pat" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice">
+    <defs><pattern id="dp" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="var(--p2)"/></pattern></defs>
+    <rect width="400" height="150" fill="var(--p3)"/><rect width="400" height="150" fill="url(#dp)"/>
+    <path d="M0 110 C 80 70, 150 150, 240 105 S 360 70, 400 95 V150 H0z" fill="var(--p2)"/>
+    <path d="M0 130 C 90 105, 170 160, 260 128 S 370 110, 400 122 V150 H0z" fill="var(--p1)"/>
+    <circle cx="330" cy="40" r="26" fill="var(--p4)"/><circle cx="60" cy="38" r="12" fill="var(--p4)"/>
+  </svg>`;
+}
+
+/* =========================================================
+   5. KHUNG + ĐIỀU HƯỚNG
+   ========================================================= */
+function render(){
+  applyTheme();
+  const sc = $('#sc'), y = sc ? sc.scrollTop : 0, pg = $('.page'), py = pg ? pg.scrollTop : 0, hadPage = !!pg;
+  const v = {home:vHome, stock:vStock, products:vProducts, theme:vTheme}[U.view]();
+  $('#app').innerHTML = `<div class="scroll" id="sc">${v}</div>${nav()}${U.page?U.page():''}${U.sheet?`<div class="scrim" onclick="closeSheet()"></div><div class="sheet"><div class="grab"></div>${U.sheet()}</div>`:''}`;
+  $('#sc').scrollTop = y;
+  const p2=$('.page'); if(p2){ if(U.anim) p2.classList.add('anim'); else if(hadPage) p2.scrollTop=py; }
+  U.anim=false;
+}
+function go(v){U.view=v;U.page=null;U.sheet=null;U.back=null;render();$('#sc').scrollTop=0}
+function nav(){
+  const b=(v,icon,lb)=>`<button class="${U.view===v?'on':''}" onclick="go('${v}')" aria-label="${lb}">${icon(25)}</button>`;
+  return `<nav class="nav">${b('home',ic.home,'Trang chủ')}${b('stock',ic.box,'Kho nguyên liệu')}<button class="plus" onclick="openAdd()" aria-label="Thêm">${ic.plus(24)}</button>${b('products',ic.gift,'Thành phẩm')}${b('theme',ic.brush,'Giao diện')}</nav>`;
+}
+function topbar(title,right=''){return `<div class="topbar">${avatarHTML('mini-av')}<h1>${title}</h1>${right}</div>`}
+function closeSheet(){U.sheet=null;render()}
+function sheet(fn){U.sheet=fn;render(); const s=$('.sheet'); if(s) s.scrollTop=0}
+
+/* =========================================================
+   6. TRANG CHỦ
+   ========================================================= */
+function onboarding(){
+  return `<div class="box" style="background:var(--p3);border-color:var(--p3)">
+    <h4 style="color:var(--ink)">${activeFestival()?"✦":"🌷"} Bắt đầu nào!</h4>
+    <div style="font-size:13.5px;color:var(--sub);margin-bottom:10px">Kho đang trống. Thêm nguyên liệu đầu tiên, import từ file, hoặc dùng dữ liệu mẫu để xem thử.</div>
+    <button class="primary" onclick="openMaterialForm()">${ic.plus(18)} Thêm nguyên liệu</button>
+    <div class="f2" style="margin-top:0"><button class="ghost" onclick="openImport()">Import CSV</button><button class="ghost" onclick="loadSample()">Dữ liệu mẫu</button></div>
+  </div>`;
+}
+function loadSample(){act(()=>api('POST','/api/seed'),'Đã nạp dữ liệu mẫu')}
+
+function vHome(){
+  const p=S.profile, lowN=S.materials.filter(low).length;
+  const recent=S.receipts.filter(r=>Date.now()-r.date<30*DAY);
+  const month=recent.reduce((s,r)=>s+r.total,0);
+  const totalCan=S.products.reduce((s,x)=>s+canMake(x),0);
+  const stockVal=S.materials.reduce((s,m)=>s+m.stock*m.price,0);
+  const empty=!S.materials.length&&!S.products.length;
+  return `
+  <div class="cover">${p.cover?`<img src="${esc(p.cover)}" alt="">`:coverPattern()}
+    <button class="me-chip" onclick="go('theme')" aria-label="Tài khoản của bạn">${memberAv(S.me)} ${esc(S.me.name)}</button>
+    <button class="cv-btn" onclick="go('theme')">${ic.edit(14)} Tùy chỉnh</button>
+    ${activeFestival()?`<span class="fest-badge">✦ ${activeFestival().greet||activeFestival().name}</span>`:''}</div>
+  <div class="profile">
+    <div class="av-wrap">${avatarHTML('av-big')}</div>
+    <div class="brand-name">${esc(p.name)}</div>
+    <div class="handle">${esc(p.handle)} <span class="tag">handmade</span></div>
+    ${p.bio?`<div class="bio">${esc(p.bio)}</div>`:''}
+    <div class="stats"><span><b>${S.materials.length}</b> nguyên liệu</span>·<span><b>${S.products.length}</b> thành phẩm</span>·<span><b>${S.stores.length}</b> nơi mua</span></div>
+    <div class="row-btns"><button class="btn-out" onclick="go('theme')">Chỉnh sửa trang</button><button class="btn-out" onclick="openImport()">Import dữ liệu</button></div>
+  </div>
+  ${empty?onboarding():`<div class="sum">
+    <div class="sum-card" onclick="U.filter='low';go('stock')"><div class="k">Sắp hết</div><div class="v">${lowN} loại</div><div class="s">cần mua thêm</div></div>
+    <div class="sum-card" onclick="U.homeTab='receipts';render()"><div class="k">Chi 30 ngày</div><div class="v">${money(month)}</div><div class="s">${recent.length} hóa đơn</div></div>
+    <div class="sum-card" onclick="openPlanner()"><div class="k">Có thể làm</div><div class="v">${totalCan} sp</div><div class="s">tồn kho ≈ ${money(stockVal)}</div></div>
+  </div>`}
+  ${planCard()}
+  <div class="tabs">
+    ${[['feed','Hoạt động'],['receipts','Hóa đơn'],['stores','Nơi mua']].map(([k,l])=>`<button class="tab ${U.homeTab===k?'on':''}" onclick="U.homeTab='${k}';render()">${l}</button>`).join('')}
+  </div>
+  ${U.homeTab==='feed'?feed():U.homeTab==='receipts'?receiptList():storeList()}`;
+}
+
+function feed(){
+  const p=S.profile, logs=S.logs;
+  if(!logs.length) return `<div class="empty">Chưa có hoạt động nào.<br>Nhập hóa đơn hoặc ghi nhận thành phẩm để bắt đầu.</div>`;
+  return logs.map(l=>{
+    let txt='', media='', chips='', reply='';
+    if(l.type==='receipt'){const r=S.receipts.find(x=>x.id===l.ref); if(!r) return ''; const st=store(r.store);
+      txt=`Nhập hàng${st?` từ <span class="hl">${esc(st.name)}</span>`:''} — ${r.items.length} loại nguyên liệu, tổng <span class="hl">${money(r.total)}</span>`;
+      chips=r.items.map(i=>{const m=mat(i.m);return m?`<span class="pill">${m.emoji} +${num(i.q)} ${esc(m.unit)} ${esc(m.name)}</span>`:''}).join('');
+      media=`<div class="m" onclick="openReceipt('${r.id}')">${r.photo?`<img src="${esc(r.photo)}" loading="lazy">`:`<div class="ph"><span>🧾</span></div>`}</div>`+r.items.slice(0,2).map(i=>{const m=mat(i.m);return m?`<div class="m" onclick="openMaterial('${m.id}')">${img(m.photo,m.emoji)}</div>`:''}).join('');
+      reply=st&&st.address?`${ic.pin(13)} ${esc(st.address)}`:'';
+    } else if(l.type==='made'){const x=prod(l.ref); if(!x) return '';
+      txt=`Hoàn thành <span class="hl">${num(l.n)} × ${esc(x.name)}</span> ✨ mất khoảng ${dur(x.minutes*l.n)}.`;
+      media=`<div class="m" onclick="openProduct('${x.id}')">${img(x.photo,x.emoji)}</div>`;
+      chips=x.recipe.map(r=>{const m=mat(r.m);return m?`<span class="pill">−${num(r.q*l.n)} ${esc(m.unit)} ${esc(m.name)}</span>`:''}).join('');
+    } else if(l.type==='product'){const x=prod(l.ref); if(!x) return '';
+      txt=`Thêm công thức mới: <span class="hl">${esc(x.name)}</span> · ${x.recipe.length} nguyên liệu · ${dur(x.minutes)}/sp`;
+      media=`<div class="m" onclick="openProduct('${x.id}')">${img(x.photo,x.emoji)}</div>`;
+    } else if(l.type==='material'){const m=mat(l.ref); if(!m) return '';
+      txt=`Thêm nguyên liệu <span class="hl">${esc(m.name)}</span> — ${num(l.n)} ${esc(m.unit)}`;
+      media=`<div class="m" onclick="openMaterial('${m.id}')">${img(m.photo,m.emoji)}</div>`;
+    } else return '';
+    const who = member(l.user); // ai trong nhóm đã làm việc này
+    return `<div class="post">
+      <div class="post-l">${who?memberAv(who):avatarHTML('')}${reply?'<div class="tline"></div><div class="mini">📍</div>':''}</div>
+      <div class="post-b">
+        <div class="post-h"><b>${esc(who?who.name:p.handle)}</b><span class="t">${ago(l.ts)}</span></div>
+        <div class="post-txt">${txt}</div>
+        ${chips?`<div class="chip-line">${chips}</div>`:''}
+        ${media?`<div class="media">${media}</div>`:''}
+        <div class="acts"><button class="${l.liked?'liked':''}" onclick="like('${l.id}')">${l.liked?ic.heartF(19):ic.heart(19)} ${l.likes+(l.liked?1:0)||''}</button></div>
+        ${reply?`<div class="reply-hint" style="display:flex;gap:4px;align-items:center">${reply}</div>`:''}
+      </div></div>`;
+  }).join('');
+}
+function like(id){const l=S.logs.find(x=>x.id===id);l.liked=!l.liked;render();api('POST',`/api/logs/${id}/like`).catch(e=>toast(e.message))}
+
+function receiptList(){
+  return `<button class="item" onclick="openReceiptForm()"><div class="store-ic" style="border-radius:14px">${ic.camera(22)}</div><div class="mid"><div class="nm" style="color:var(--ink)">Chụp / tải hóa đơn mới</div><div class="sub">Lưu ảnh, nơi mua và tự cộng vào kho</div></div></button>`+
+  S.receipts.map(r=>{const st=store(r.store);return `<button class="item" onclick="openReceipt('${r.id}')">
+    <div class="thumb">${r.photo?`<img src="${esc(r.photo)}" loading="lazy">`:`<div class="ph sm"><span>🧾</span></div>`}</div>
+    <div class="mid"><div class="nm">${esc(st?.name||'Không rõ nơi mua')}</div><div class="sub">${new Date(r.date).toLocaleDateString('vi-VN')} · ${r.items.length} mặt hàng</div></div>
+    <div class="qty"><b>${money(r.total)}</b></div></button>`}).join('');
+}
+function storeList(){
+  return S.stores.map(s=>{const n=S.materials.filter(m=>m.store===s.id).length, spent=S.receipts.filter(r=>r.store===s.id).reduce((a,r)=>a+r.total,0);
+    return `<button class="item" onclick="openStore('${s.id}')"><div class="store-ic">${ic.store(22)}</div>
+    <div class="mid"><div class="nm">${esc(s.name)} <span class="pill" style="font-size:10.5px;padding:1px 7px">${esc(s.type)}</span></div><div class="sub">${ic.pin(13)} ${esc(s.address||'Chưa có địa chỉ')}</div></div>
+    <div class="qty"><b style="font-size:14px">${money(spent)}</b><div>${n} nguyên liệu</div></div></button>`}).join('')+
+  `<div style="padding:12px 16px"><button class="ghost" onclick="openStoreForm()">+ Thêm nơi mua</button></div>`;
+}
+
+/* =========================================================
+   7. KHO NGUYÊN LIỆU
+   ========================================================= */
+function vStock(){
+  let list=S.materials.filter(m=>(!U.q||m.name.toLowerCase().includes(U.q.toLowerCase())));
+  if(U.filter==='low') list=list.filter(low);
+  else if(U.filter!=='all') list=list.filter(m=>m.store===U.filter);
+  const chips=[['all','Tất cả'],['low','⚠︎ Sắp hết'],...S.stores.map(s=>[s.id,s.name])];
+  return topbar('Kho nguyên liệu',`<button class="icon-btn" onclick="openMaterialForm()" aria-label="Thêm nguyên liệu">${ic.plus(22)}</button>`)+
+  `<div class="search">${ic.search(18)}<input id="q" placeholder="Tìm nguyên liệu…" value="${esc(U.q)}" oninput="U.q=this.value;$('#stockList').innerHTML=stockRows()"></div>
+  <div class="chips">${chips.map(([k,l])=>`<button class="chip ${U.filter===k?'on':''}" onclick="U.filter='${k}';render()">${esc(l)}</button>`).join('')}</div>
+  <div id="stockList">${stockRows()}</div>`;
+}
+function stockRows(){
+  let list=S.materials.filter(m=>(!U.q||m.name.toLowerCase().includes(U.q.toLowerCase())));
+  if(U.filter==='low') list=list.filter(low); else if(U.filter!=='all') list=list.filter(m=>m.store===U.filter);
+  if(!S.materials.length) return `<div class="empty">Kho đang trống.<br><br><button class="ghost" style="width:auto;padding:10px 18px" onclick="openMaterialForm()">+ Thêm nguyên liệu</button></div>`;
+  return list.length?list.map(m=>{const pct=Math.min(100,m.stock/Math.max(m.min*3,1)*100), st=store(m.store);
+    return `<button class="item" onclick="openMaterial('${m.id}')"><div class="thumb">${img(m.photo,m.emoji,'sm')}</div>
+    <div class="mid"><div class="nm">${esc(m.name)}</div><div class="sub">${ic.store(13)} ${esc(st?.name||'—')} · ${money(m.price)}/${esc(m.unit)}</div>
+    <div class="bar ${low(m)?'low':''}"><i style="width:${pct}%"></i></div></div>
+    <div class="qty"><b>${num(m.stock)}</b><div>${esc(m.unit)}</div>${low(m)?'<div class="warn">sắp hết</div>':''}</div></button>`}).join('')
+  :`<div class="empty">Không có nguyên liệu phù hợp.</div>`;
+}
+
+/* =========================================================
+   8. THÀNH PHẨM
+   ========================================================= */
+function vProducts(){
+  return `<div style="display:flex;justify-content:space-between;align-items:flex-start;padding-right:12px">
+    <div class="hero-title">Hôm nay<br>làm gì nhỉ?</div><button class="icon-btn" style="margin-top:18px;color:var(--ink)" onclick="go('stock')" aria-label="Tìm nguyên liệu">${ic.search(24)}</button></div>
+  <div class="hero-sub">Công thức, thời gian làm và số lượng có thể làm từ kho hiện tại.</div>
+  ${S.plan?planCard():S.products.length?`<button class="plan-cta" onclick="openPlanner()"><div><b>Lên kế hoạch làm đồ</b><small>Gợi ý món theo kho còn lại, thời gian rảnh<br>và những món bạn hay làm</small></div><span class="go">${ic.arrow(20)}</span></button>`:''}
+  <div class="section-h"><h3>Thành phẩm của bạn</h3><a onclick="openProductForm()">+ Tạo mới</a></div>
+  ${S.products.length?`<div class="grid">${S.products.map(p=>{const c=canMake(p);return `<div class="pcard" onclick="openProduct('${p.id}')">
+    <div class="pimg">${img(p.photo,p.emoji)}</div><span class="can">${c>0?'làm được '+c:'thiếu NL'}</span>
+    <div class="pn">${esc(p.name)}</div><div class="pm">${ic.clock(13)} ${dur(p.minutes)}</div><div class="pp">${money(p.price)}</div>
+    <button class="fab-s" onclick="event.stopPropagation();U.batch=1;openProduct('${p.id}')" aria-label="Làm món này">${ic.plus(18)}</button></div>`}).join('')}</div>`
+  :`<div class="empty">Chưa có thành phẩm nào.<br>Tạo công thức: nguyên liệu cần cho 1 sản phẩm + thời gian làm.</div>`}`;
+}
+function openProduct(id){U.anim=true;U.page=()=>productPage(id);render()}
+function productPage(id){
+  const p=prod(id); if(!p){U.page=null;return ''} const c=canMake(p), cst=cost(p), n=U.batch;
+  return `<div class="page">
+  <div class="d-hero">${img(p.photo,p.emoji)}<div class="d-top"><button onclick="U.page=U.back;U.back=null;render()" aria-label="Quay lại">${ic.back(20)}</button><button onclick="openProductForm('${p.id}')" aria-label="Sửa">${ic.edit(18)}</button></div></div>
+  <div class="d-body">
+    <div class="d-title">${esc(p.name)}</div>
+    <div class="d-meta"><span class="meta">${ic.clock(15)} ${dur(p.minutes)} / sp</span><span class="meta">${ic.box(15)} ${p.recipe.length} nguyên liệu</span></div>
+    <div class="kv"><div><small>Giá vốn</small><b>${money(cst)}</b></div><div><small>Giá bán</small><b>${money(p.price)}</b></div><div><small>Lãi / sp</small><b style="color:var(--ink)">${money(p.price-cst)}</b></div></div>
+    <div class="section-h" style="padding:20px 0 4px"><h3>Định mức cho 1 thành phẩm</h3></div>
+    <div class="recipe">${p.recipe.length?p.recipe.map(r=>{const m=mat(r.m); if(!m) return ''; const ok=m.stock>=r.q*n-1e-9;
+      return `<div class="rrow" onclick="openMaterial('${m.id}')"><span class="dot ${ok?'':'no'}"></span><span class="nm">${m.emoji} ${esc(m.name)}</span><span class="need">${num(r.q)} ${esc(m.unit)}</span><span class="have">kho: ${num(m.stock)}</span></div>`}).join(''):'<div style="color:var(--muted)">Chưa có nguyên liệu — bấm ✎ để thêm.</div>'}</div>
+    <div class="choice">
+      <h3>Lô sản xuất</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+        <div class="stepper"><button onclick="U.batch=Math.max(1,U.batch-1);render()" aria-label="Bớt">${ic.minus(16)}</button><span>${n}</span><button onclick="U.batch++;render()" aria-label="Thêm">${ic.plus(16)}</button></div>
+        <span style="font-size:13px;color:var(--muted)">tối đa ${c} sp từ kho</span></div>
+      <div class="lines">${p.recipe.map(r=>{const m=mat(r.m);return m?`<div>${num(r.q*n)} ${esc(m.unit)} × ${esc(m.name)}</div>`:''}).join('')}</div>
+      <div class="total"><b>Thời gian</b> | ${dur(p.minutes*n)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px">
+        <div style="font-size:13px;color:var(--muted)">Doanh thu dự kiến<br><b style="font-size:17px;color:var(--text)">${money(p.price*n)}</b></div>
+        <button class="go" onclick="makeBatch('${p.id}')" aria-label="Ghi nhận đã làm">${ic.arrow(26)}</button></div>
+      <div style="font-size:12px;color:var(--muted);margin-top:8px">Bấm mũi tên khi đã làm xong: kho sẽ tự trừ nguyên liệu.</div>
+    </div>
+  </div></div>`;
+}
+async function makeBatch(id){const p=prod(id),n=U.batch;
+  const ok=await act(()=>api('POST',`/api/products/${id}/make`,{n}),`Đã trừ kho cho ${n} × ${p.name}`);
+  if(ok){U.batch=1;U.page=null;U.view='home';U.homeTab='feed';render();$('#sc').scrollTop=0}
+}
+
+/* =========================================================
+   9. GIAO DIỆN & THƯƠNG HIỆU
+   ========================================================= */
+function vTheme(){
+  const p=S.profile,t=p.theme, empty=!S.materials.length&&!S.products.length;
+  const owner=S.me.role==='owner', F=activeFestival();
+  return topbar('Giao diện & nhóm')+`
+  <div class="lbl">Nhóm của bạn<small>Mỗi người đăng nhập bằng tên + mã PIN riêng. Bảng tin ghi rõ ai đã làm gì.</small></div>
+  <div style="padding:4px 16px 0">${S.members.map(u=>`<div class="mrow">${memberAv(u)}<div style="flex:1;min-width:0"><b>${esc(u.name)}</b>${u.id===S.me.id?' <span style="color:var(--muted);font-size:12.5px">(bạn)</span>':''}<div style="font-size:12.5px;color:var(--muted)">${ROLE(u.role)}</div></div>
+      ${owner?`<button class="icon-btn" onclick="openMemberForm('${u.id}')" aria-label="Sửa ${esc(u.name)}">${ic.edit(18)}</button>`:''}</div>`).join('')}
+    ${owner?`<button class="ghost" onclick="openMemberForm()">+ Thêm thành viên</button>`:''}
+    <div class="f2" style="margin-top:0"><button class="ghost" onclick="openPinForm()">Đổi mã PIN</button><button class="ghost" onclick="logout()">Đăng xuất</button></div>
+  </div>`+`
+  <div class="prev"><div class="pc">${p.cover?`<img src="${esc(p.cover)}" style="width:100%;height:100%;object-fit:cover">`:coverPattern()}</div>
+    <div class="pb">${avatarHTML('')}<div><div class="pt">${esc(p.name)}</div><div class="ps">${esc(p.handle)}</div></div>
+    <span class="go" style="width:42px;height:42px;margin-left:auto">${ic.arrow(18)}</span></div></div>
+
+  <div class="lbl">Thanh thương hiệu<small>Ảnh cover, avatar tròn và tên hiển thị trên trang chủ.</small></div>
+  <div class="ed">
+    <div class="f2" style="margin:8px 0 12px">
+      <label class="upl" style="flex-direction:column;text-align:center;gap:6px"><div class="pv" style="width:100%;height:56px">${p.cover?`<img src="${esc(p.cover)}">`:ic.image(22)}</div>Ảnh cover<input type="file" accept="image/*" hidden onchange="setProfileImg(this,'cover',1600)"></label>
+      <label class="upl" style="flex-direction:column;text-align:center;gap:6px"><div class="pv" style="border-radius:50%;width:56px;height:56px">${p.avatar?`<img src="${esc(p.avatar)}">`:ic.camera(22)}</div>Avatar<input type="file" accept="image/*" hidden onchange="setProfileImg(this,'avatar',480)"></label>
+    </div>
+    <div class="f"><label>Tên thương hiệu / tên bạn</label><input class="in" maxlength="80" value="${esc(p.name)}" onchange="saveProfile({name:this.value})"></div>
+    <div class="f2"><div class="f"><label>Tên người dùng</label><input class="in" maxlength="60" value="${esc(p.handle)}" onchange="saveProfile({handle:this.value})"></div>
+    <div class="f"><label>Giới thiệu ngắn</label><input class="in" maxlength="300" value="${esc(p.bio)}" onchange="saveProfile({bio:this.value})"></div></div>
+    ${p.cover||p.avatar?`<button class="link-btn" onclick="saveProfile({cover:null,avatar:null},'Đã dùng lại ảnh mặc định')">↺ Dùng lại cover & avatar mặc định</button>`:''}
+  </div>
+
+  <div class="lbl">Theme lễ hội<small>Tự đổi màu trong dịp lễ, hết dịp tự quay về bảng màu bạn chọn bên dưới.</small></div>
+  <div style="margin-top:8px">${FESTIVALS.map(f=>{const on=F?.id===f.id;return `<div class="pal ${on?'on':''}" style="cursor:default">
+    <div class="sw">${['p1','p2','p3','p4'].map(k=>`<i style="background:${f[k]}"></i>`).join('')}<i style="background:${f.ink}"></i></div>
+    <div><div class="pn" style="color:${f.ink}">${f.emoji} ${f.name}</div><div class="pm">${fmtMD(f.from)} → ${fmtMD(f.to)} · ${on?'<b style="color:var(--ink)">đang bật</b>':'tự bật khi đến dịp'}</div></div></div>`}).join('')}</div>
+  <label class="toggle"><input type="checkbox" ${S.profile.festival!==false?'checked':''} onchange="saveFestival(this.checked)"><span></span>Tự đổi theme vào dịp lễ</label>
+
+  <div class="lbl">Bảng màu có sẵn<small>Đổi cả màu chữ nhấn và màu pattern cùng lúc.</small></div>
+  ${F?`<div class="note" style="margin:8px 16px">${F.emoji} Đang dùng theme ${F.name} đến ${fmtMD(F.to)}. Bảng màu bạn chọn ở đây sẽ được lưu và tự dùng lại sau dịp lễ.</div>`:''}
+  <div style="margin-top:8px">${PALETTES.map((P,i)=>`<button class="pal ${t.text===i&&t.pattern===i?'on':''}" onclick="setTheme(${i},${i})">
+    <div class="sw">${['p1','p2','p3','p4'].map(k=>`<i style="background:${P[k]}"></i>`).join('')}</div>
+    <div><div class="pn" style="color:${P.ink}">${P.emoji} ${P.name}</div><div class="pm">${P.mood}</div></div>
+    <span class="chk">${t.text===i&&t.pattern===i?ic.check(14):''}</span></button>`).join('')}</div>
+
+  <div class="lbl">Tự phối màu<small>Chọn riêng màu chữ và màu pattern.</small></div>
+  <div style="padding:8px 16px 0;font-size:13px;color:var(--muted);font-weight:600">Màu chữ</div>
+  <div class="dots">${PALETTES.map((P,i)=>`<button class="dotc ${t.text===i?'on':''}" style="background:${P.ink}" title="${P.name}" aria-label="Màu chữ ${P.name}" onclick="setTheme(${i},null)"></button>`).join('')}</div>
+  <div style="padding:12px 16px 0;font-size:13px;color:var(--muted);font-weight:600">Màu pattern</div>
+  <div class="dots">${PALETTES.map((P,i)=>`<button class="pat-dot ${t.pattern===i?'on':''}" title="${P.name}" aria-label="Pattern ${P.name}" onclick="setTheme(null,${i})">${['p1','p2','p3'].map(k=>`<i style="background:${P[k]}"></i>`).join('')}</button>`).join('')}</div>
+
+  <div class="lbl">Dữ liệu<small>Dữ liệu nằm trong thư mục <b>data/</b> trên máy chạy server.</small></div>
+  <div style="padding:8px 16px 30px">
+    <a class="ghost" style="display:flex;justify-content:center;gap:8px;text-decoration:none" href="/api/export" download>${ic.download(18)} Xuất bản sao lưu (JSON)</a>
+    ${empty?`<button class="ghost" onclick="loadSample()">Nạp dữ liệu mẫu để xem thử</button>`:''}
+  </div>`;
+}
+function setTheme(text,pattern){
+  const t={...S.profile.theme}; if(text!==null)t.text=text; if(pattern!==null)t.pattern=pattern;
+  S.profile.theme=t; render(); // đổi ngay, lưu nền
+  api('PUT','/api/profile',{theme:t}).catch(e=>toast(e.message));
+}
+function saveProfile(b,msg){act(()=>api('PUT','/api/profile',b),msg)}
+async function setProfileImg(input,key,max){const f=input.files[0];input.value='';if(!f)return;
+  try{const d=await readImg(f,max);await act(()=>api('PUT','/api/profile',{[key]:d}),'Đã cập nhật '+(key==='cover'?'ảnh cover':'avatar'))}catch(e){toast(e.message)}}
+
+/* =========================================================
+   10. SHEETS — thêm / sửa / chi tiết
+   ========================================================= */
+function openAdd(){sheet(()=>`<h2>Thêm mới</h2><div class="lead">Bạn muốn ghi lại điều gì?</div>
+  ${[['openMaterialForm()',ic.box,'Nhập nguyên liệu','Tên, đơn vị, số lượng, giá, nơi mua, ảnh'],
+     ['openProductForm()',ic.gift,'Tạo thành phẩm','Định mức nguyên liệu + thời gian làm'],
+     ['openReceiptForm()',ic.receipt,'Thêm hóa đơn mua','Chụp hóa đơn, lưu địa chỉ, tự cộng kho'],
+     ['openPlanner()',ic.clock,'Lên kế hoạch làm đồ','Gợi ý món theo kho và thời gian rảnh'],
+     ['openImport()',ic.file,'Import từ file','CSV / Excel (lưu dạng CSV)']]
+   .map(([f,i,t,s])=>`<button class="opt" onclick="${f}"><span class="oi">${i(22)}</span><span><b>${t}</b><small>${s}</small></span></button>`).join('')}`)}
+
+const needMaterials = `<div class="note">Bạn cần thêm ít nhất 1 nguyên liệu trước. <a class="link-btn" style="display:inline" onclick="openMaterialForm()">Thêm nguyên liệu →</a></div>`;
+function storeSelect(id){return `<select class="in" name="store" onchange="document.getElementById('newStore').style.display=this.value==='__new'?'block':'none'">
+  <option value="">— Chưa rõ —</option>${S.stores.map(s=>`<option value="${s.id}" ${s.id===id?'selected':''}>${esc(s.name)}</option>`).join('')}<option value="__new">+ Nơi mua mới…</option></select>
+  <div id="newStore" style="display:none;margin-top:10px" class="note"><div class="f"><label>Tên nơi mua</label><input class="in" name="sname" placeholder="VD: Tiệm Len Nhà Mây"></div>
+  <div class="f" style="margin:0"><label>Địa chỉ / link shop</label><input class="in" name="saddr" placeholder="Số nhà, đường… hoặc link Shopee"></div></div>`}
+const storeBody = fd => ({store:fd.get('store'), newStore:{name:fd.get('sname'), address:fd.get('saddr')}});
+/* Ô tải ảnh. Mặc định: điện thoại tự hỏi "Thư viện ảnh / Chụp ảnh". two=true: hiện 2 nút riêng Chụp ảnh / Thư viện. */
+const icCam=I('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',16);
+const icLib=I('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',16);
+function uploader(label,hint,cur,emoji,two=false){
+  const pv=`<div class="pv" id="pv">${cur?`<img src="${esc(cur)}">`:`<span style="font-size:26px">${emoji}</span>`}</div>`;
+  const hidden=`<input type="hidden" name="photo" id="photo" value="${esc(cur||'')}">`;
+  if(!two) return `<label class="upl">${pv}<span>${label}<small>${hint}</small></span>
+  <input type="file" accept="image/*" hidden onchange="pickImg(this)"></label>${hidden}`;
+  return `<div class="upl">${pv}<div style="flex:1;min-width:0"><span>${label}<small>${hint}</small></span>
+    <div class="upl-btns">
+      <label class="upl-b">${icCam} Chụp ảnh<input type="file" accept="image/*" capture="environment" hidden onchange="pickImg(this)"></label>
+      <label class="upl-b">${icLib} Thư viện<input type="file" accept="image/*" hidden onchange="pickImg(this)"></label>
+    </div></div></div>${hidden}`}
+
+async function pickImg(input){const f=input.files[0];input.value='';if(!f)return;try{const d=await readImg(f);$('#photo').value=d;$('#pv').innerHTML=`<img src="${d}">`}catch(e){toast(e.message)}}
+
+/* --- nguyên liệu --- */
+function openMaterialForm(id){
+  sheet(()=>{const m=id?mat(id):null; return `<h2>${m?'Sửa':'Nhập'} nguyên liệu</h2><div class="lead">Thông tin để tính tồn kho và giá vốn.</div>
+  <form onsubmit="saveMaterial(event,'${id||''}')">
+    <div class="f">${uploader('Ảnh nguyên liệu','Chụp hoặc chọn từ thư viện',m?.photo,m?.emoji||'📷')}</div>
+    <div class="f"><label>Tên nguyên liệu</label><input class="in" name="name" required maxlength="200" value="${esc(m?.name||'')}" placeholder="VD: Hạt ngọc trai 8mm"></div>
+    <div class="f2"><div class="f"><label>Số lượng tồn</label><input class="in" name="stock" type="number" min="0" step="any" required value="${m?.stock??''}"></div>
+    <div class="f"><label>Đơn vị</label><input class="in" name="unit" required maxlength="20" value="${esc(m?.unit||'')}" placeholder="hạt, m, g, cuộn…"></div></div>
+    <div class="f2"><div class="f"><label>Giá / đơn vị (đ)</label><input class="in" name="price" type="number" min="0" step="any" value="${m?.price??''}"></div>
+    <div class="f"><label>Báo khi còn dưới</label><input class="in" name="min" type="number" min="0" step="any" value="${m?.min??''}"></div></div>
+    <div class="f"><label>Nơi mua</label>${storeSelect(m?.store)}</div>
+    <button class="primary">${ic.check(18)} Lưu nguyên liệu</button>
+    ${m?`<button type="button" class="del" onclick="delMaterial('${m.id}')">Xóa nguyên liệu</button>`:''}
+  </form>`})}
+async function saveMaterial(e,id){e.preventDefault();const form=e.target,fd=new FormData(form);
+  const body={name:fd.get('name'),stock:fd.get('stock'),unit:fd.get('unit'),price:fd.get('price'),min:fd.get('min'),photo:fd.get('photo')||null,...storeBody(fd)};
+  await submitting(form,async()=>{ if(await act(()=>id?api('PUT',`/api/materials/${id}`,body):api('POST','/api/materials',body),'Đã lưu nguyên liệu')) closeSheet(); });
+}
+function delMaterial(id){const m=mat(id),used=S.products.filter(p=>p.recipe.some(r=>r.m===id));
+  if(!confirm(`Xóa "${m.name}"?`+(used.length?`\nNguyên liệu này sẽ bị gỡ khỏi công thức: ${used.map(p=>p.name).join(', ')}.`:''))) return;
+  act(()=>api('DELETE',`/api/materials/${id}`),'Đã xóa nguyên liệu').then(ok=>ok&&closeSheet());
+}
+function openMaterial(id){
+  sheet(()=>{const m=mat(id); if(!m) return '<div class="empty">Nguyên liệu đã bị xóa.</div>'; const st=store(m.store);
+  const used=S.products.filter(p=>p.recipe.some(r=>r.m===id));
+  const hist=S.receipts.filter(r=>r.items.some(i=>i.m===id));
+  return `<div style="display:flex;gap:14px;align-items:center"><div class="thumb" style="width:72px;height:72px;border-radius:18px">${img(m.photo,m.emoji,'sm')}</div>
+    <div style="flex:1;min-width:0"><h2>${esc(m.name)}</h2><div class="lead" style="margin:0">${money(m.price)} / ${esc(m.unit)}</div></div>
+    <button class="icon-btn" onclick="openMaterialForm('${id}')" aria-label="Sửa">${ic.edit(20)}</button></div>
+  <div class="big-stock"><div><div style="font-size:12.5px;color:var(--muted)">Tồn kho</div><b>${num(m.stock)}</b> <span style="color:var(--muted)">${esc(m.unit)}</span>${low(m)?'<div class="warn">Dưới mức tối thiểu ('+num(m.min)+')</div>':''}</div>
+    <div class="stepper"><button onclick="adj('${id}',-1)" aria-label="Bớt 1">${ic.minus(16)}</button><span style="font-size:12px;color:var(--muted)">±1</span><button onclick="adj('${id}',1)" aria-label="Thêm 1">${ic.plus(16)}</button></div></div>
+  ${st?`<div class="note" style="display:flex;gap:10px;align-items:center">${ic.store(20)}<div style="flex:1"><b>${esc(st.name)}</b><div style="color:var(--muted)">${esc(st.address)}</div></div><a class="link-btn" target="_blank" rel="noopener" href="${esc(mapUrl(st))}">${ic.pin(15)}Bản đồ</a></div>`:''}
+  <div class="section-h" style="padding:12px 0 4px"><h3>Dùng trong</h3></div>
+  ${used.length?used.map(p=>`<div class="rrow" onclick="U.sheet=null;openProduct('${p.id}')"><span>${p.emoji}</span><span class="nm">${esc(p.name)}</span><span class="need">${num(p.recipe.find(r=>r.m===id).q)} ${esc(m.unit)}/sp</span></div>`).join(''):'<div style="color:var(--muted);font-size:13.5px">Chưa dùng trong thành phẩm nào.</div>'}
+  <div class="section-h" style="padding:16px 0 4px"><h3>Lịch sử mua</h3></div>
+  ${hist.length?hist.map(r=>{const i=r.items.find(i=>i.m===id);return `<div class="rrow" onclick="openReceipt('${r.id}')"><span>🧾</span><span class="nm">${new Date(r.date).toLocaleDateString('vi-VN')} · ${esc(store(r.store)?.name||'')}</span><span class="need">+${num(i.q)}</span></div>`}).join(''):'<div style="color:var(--muted);font-size:13.5px">Chưa có hóa đơn.</div>'}`})}
+function adj(id,d){const m=mat(id);m.stock=Math.max(0,m.stock+d);render();api('POST',`/api/materials/${id}/adjust`,{delta:d}).catch(async e=>{toast(e.message);await refresh();render()})}
+
+/* --- thành phẩm --- */
+function recipeRow(r={}){return `<div class="f3 f3r rr"><div><select class="in" name="rm">${S.materials.map(m=>`<option value="${m.id}" ${m.id===r.m?'selected':''}>${m.emoji} ${esc(m.name)} (${esc(m.unit)})</option>`).join('')}</select></div>
+  <div><input class="in" name="rq" type="number" min="0" step="any" placeholder="SL" value="${r.q??''}" required></div><button type="button" class="x" onclick="this.parentElement.remove()" aria-label="Bỏ">${ic.x(14)}</button></div>`}
+function openProductForm(id){
+  sheet(()=>{const p=id?prod(id):null; return `<h2>${p?'Sửa':'Tạo'} thành phẩm</h2><div class="lead">Định mức nguyên liệu cho <b>1</b> thành phẩm và thời gian làm.</div>
+  <form onsubmit="saveProduct(event,'${id||''}')">
+    <div class="f">${uploader('Ảnh thành phẩm','Ảnh đẹp để nhận diện nhanh',p?.photo,p?.emoji||'📷')}</div>
+    <div class="f"><label>Tên thành phẩm</label><input class="in" name="name" required maxlength="200" value="${esc(p?.name||'')}" placeholder="VD: Kẹp tóc nơ lụa"></div>
+    <div class="f2"><div class="f"><label>Thời gian làm (phút / sp)</label><input class="in" name="minutes" type="number" min="1" required value="${p?.minutes??''}" placeholder="45"></div>
+    <div class="f"><label>Giá bán (đ)</label><input class="in" name="price" type="number" min="0" value="${p?.price??''}"></div></div>
+    <label style="font-size:12.5px;font-weight:600;color:var(--muted)">Nguyên liệu cần cho 1 sản phẩm</label>
+    ${S.materials.length?`<div id="rows">${(p?.recipe?.length?p.recipe:[{}]).map(recipeRow).join('')}</div>
+    <button type="button" class="link-btn" onclick="document.getElementById('rows').insertAdjacentHTML('beforeend',recipeRow())">${ic.plus(16)} Thêm nguyên liệu</button>`:needMaterials}
+    <button class="primary">${ic.check(18)} Lưu thành phẩm</button>
+    ${p?`<button type="button" class="del" onclick="delProduct('${p.id}')">Xóa thành phẩm</button>`:''}
+  </form>`})}
+async function saveProduct(e,id){e.preventDefault();const form=e.target,fd=new FormData(form),ms=fd.getAll('rm'),qs=fd.getAll('rq');
+  const body={name:fd.get('name'),minutes:fd.get('minutes'),price:fd.get('price'),photo:fd.get('photo')||null,recipe:ms.map((m,i)=>({m,q:+qs[i]}))};
+  await submitting(form,async()=>{
+    let newId=id;
+    const ok=await act(async()=>{const r=id?await api('PUT',`/api/products/${id}`,body):await api('POST','/api/products',body);newId=r.id},'Đã lưu thành phẩm');
+    if(ok){U.sheet=null;U.batch=1;openProduct(newId)}
+  });
+}
+function delProduct(id){if(!confirm('Xóa thành phẩm này? Lịch sử làm món này sẽ không còn hiện trên bảng tin.'))return;
+  act(()=>api('DELETE',`/api/products/${id}`),'Đã xóa thành phẩm').then(ok=>{if(ok){U.sheet=null;U.page=null;render()}})}
+
+/* --- hóa đơn --- */
+function itemRow(){const m0=S.materials[0];return `<div class="f3 rr"><div><select class="in" name="im" onchange="this.closest('.rr').querySelector('[name=ip]').value=mat(this.value).price;calcTotal()">${S.materials.map(m=>`<option value="${m.id}">${m.emoji} ${esc(m.name)} (${esc(m.unit)})</option>`).join('')}</select></div>
+  <div><input class="in" name="iq" type="number" min="0" step="any" placeholder="SL" oninput="calcTotal()" required></div><div><input class="in" name="ip" type="number" min="0" step="any" placeholder="Đơn giá" value="${m0?.price??''}" oninput="calcTotal()"></div>
+  <button type="button" class="x" onclick="this.parentElement.remove();calcTotal()" aria-label="Bỏ">${ic.x(14)}</button></div>`}
+function calcTotal(){let t=0;document.querySelectorAll('.rr').forEach(r=>{t+=(+r.querySelector('[name=iq]').value||0)*(+r.querySelector('[name=ip]').value||0)});$('#tot').textContent=money(t)}
+function openReceiptForm(){
+  sheet(()=>`<h2>Thêm hóa đơn mua</h2><div class="lead">Lưu ảnh hóa đơn + nơi mua. Số lượng sẽ tự cộng vào kho và cập nhật giá mới.</div>
+  <form onsubmit="saveReceipt(event)">
+    <div class="f">${uploader('Ảnh hóa đơn','Chụp mới hoặc chọn ảnh đã có trong máy',null,'🧾',true)}</div>
+    <div class="f"><label>Nơi mua</label>${storeSelect()}</div>
+    <div class="f"><label>Ngày mua</label><input class="in" type="date" name="date" value="${new Date().toLocaleDateString('sv-SE')}"></div>
+    <label style="font-size:12.5px;font-weight:600;color:var(--muted)">Mặt hàng</label>
+    ${S.materials.length?`<div id="rows">${itemRow()}</div>
+    <button type="button" class="link-btn" onclick="document.getElementById('rows').insertAdjacentHTML('beforeend',itemRow())">${ic.plus(16)} Thêm mặt hàng</button>`:needMaterials}
+    <div class="f" style="margin-top:6px"><label>Ghi chú</label><input class="in" name="note" maxlength="500" placeholder="VD: mua đợt sale 12.12"></div>
+    <div style="display:flex;justify-content:space-between;font-size:17px;margin-top:10px"><b>Tổng</b><b id="tot" style="color:var(--ink)">0đ</b></div>
+    <button class="primary">${ic.check(18)} Lưu hóa đơn & cộng kho</button>
+  </form>`)}
+async function saveReceipt(e){e.preventDefault();const form=e.target,fd=new FormData(form),ms=fd.getAll('im'),qs=fd.getAll('iq'),ps=fd.getAll('ip');
+  const body={date:fd.get('date'),photo:fd.get('photo')||null,note:fd.get('note'),items:ms.map((m,i)=>({m,q:+qs[i]||0,p:ps[i]===''?mat(m).price:+ps[i]})),...storeBody(fd)};
+  await submitting(form,async()=>{
+    if(await act(()=>api('POST','/api/receipts',body),'Đã lưu hóa đơn · kho đã cập nhật')){U.sheet=null;U.view='home';U.homeTab='feed';render();$('#sc').scrollTop=0}
+  });
+}
+function openReceipt(id){
+  sheet(()=>{const r=S.receipts.find(x=>x.id===id); if(!r) return '<div class="empty">Hóa đơn đã bị xóa.</div>'; const st=store(r.store);
+  return `<h2>Hóa đơn${st?' · '+esc(st.name):''}</h2><div class="lead">${new Date(r.date).toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div>
+  <div class="receipt-img">${r.photo?`<a href="${esc(r.photo)}" target="_blank"><img src="${esc(r.photo)}"></a>`:`<div class="ph" style="height:160px"><span>🧾</span></div>`}</div>
+  ${st?`<div class="note" style="display:flex;gap:10px;align-items:center">${ic.pin(18)}<div style="flex:1">${esc(st.address||st.name)}</div><a class="link-btn" target="_blank" rel="noopener" href="${esc(mapUrl(st))}">Mở</a></div>`:''}
+  ${r.note?`<div style="font-size:14px;margin-bottom:8px">📝 ${esc(r.note)}</div>`:''}
+  ${r.items.map(i=>{const m=mat(i.m);return `<div class="rrow"><span>${m?.emoji||'•'}</span><span class="nm">${esc(m?.name||'(nguyên liệu đã xóa)')}<div style="font-size:12px;color:var(--muted)">${num(i.q)} ${esc(m?.unit||'')} × ${money(i.p)}</div></span><span class="need">${money(i.q*i.p)}</span></div>`}).join('')}
+  <div style="display:flex;justify-content:space-between;font-size:18px;margin-top:14px"><b>Tổng</b><b style="color:var(--ink)">${money(r.total)}</b></div>
+  <button class="del" onclick="delReceipt('${r.id}')">Xóa hóa đơn (trừ lại số lượng đã cộng vào kho)</button>`})}
+function delReceipt(id){if(!confirm('Xóa hóa đơn này? Số lượng đã cộng vào kho sẽ được trừ lại.'))return;
+  act(()=>api('DELETE',`/api/receipts/${id}`),'Đã xóa hóa đơn').then(ok=>ok&&closeSheet())}
+
+/* --- nơi mua --- */
+function openStore(id){
+  sheet(()=>{const s=store(id); if(!s) return '<div class="empty">Nơi mua đã bị xóa.</div>'; const ms=S.materials.filter(m=>m.store===id);
+  return `<div style="display:flex;gap:14px;align-items:center"><div class="store-ic" style="width:60px;height:60px">${ic.store(26)}</div><div style="flex:1"><h2>${esc(s.name)}</h2><div class="lead" style="margin:0">${esc(s.type)}</div></div>
+    <button class="icon-btn" onclick="openStoreForm('${id}')" aria-label="Sửa">${ic.edit(20)}</button></div>
+  <div class="note" style="display:flex;gap:10px;align-items:center;margin-top:14px">${ic.pin(18)}<div style="flex:1">${esc(s.address||'Chưa có địa chỉ')}</div><a class="link-btn" target="_blank" rel="noopener" href="${esc(mapUrl(s))}">Bản đồ</a></div>
+  <div class="section-h" style="padding:10px 0 4px"><h3>Nguyên liệu mua ở đây</h3></div>
+  ${ms.map(m=>`<div class="rrow" onclick="openMaterial('${m.id}')"><span>${m.emoji}</span><span class="nm">${esc(m.name)}</span><span class="need">${money(m.price)}/${esc(m.unit)}</span></div>`).join('')||'<div style="color:var(--muted)">Chưa có.</div>'}`})}
+function openStoreForm(id){
+  sheet(()=>{const s=id?store(id):null; return `<h2>${s?'Sửa':'Thêm'} nơi mua</h2><div class="lead">Cửa hàng, chợ hoặc shop online.</div>
+  <form onsubmit="saveStore(event,'${id||''}')">
+  <div class="f"><label>Tên</label><input class="in" name="name" required maxlength="200" value="${esc(s?.name||'')}"></div>
+  <div class="f"><label>Địa chỉ hoặc link shop</label><input class="in" name="address" maxlength="500" value="${esc(s?.address||'')}"></div>
+  <div class="f"><label>Loại</label><select class="in" name="type">${['Cửa hàng','Online','Chợ'].map(t=>`<option ${s?.type===t?'selected':''}>${t}</option>`).join('')}</select></div>
+  <button class="primary">${ic.check(18)} Lưu</button>
+  ${s?`<button type="button" class="del" onclick="delStore('${s.id}')">Xóa nơi mua</button>`:''}</form>`})}
+async function saveStore(e,id){e.preventDefault();const form=e.target,b=Object.fromEntries(new FormData(form));
+  await submitting(form,async()=>{ if(await act(()=>id?api('PUT',`/api/stores/${id}`,b):api('POST','/api/stores',b),'Đã lưu nơi mua')) id?openStore(id):closeSheet(); });
+}
+function delStore(id){if(!confirm('Xóa nơi mua này? Nguyên liệu và hóa đơn vẫn giữ, chỉ bỏ thông tin nơi mua.'))return;
+  act(()=>api('DELETE',`/api/stores/${id}`),'Đã xóa nơi mua').then(ok=>ok&&closeSheet())}
+
+/* --- import CSV --- */
+let PENDING=[];
+function openImport(){PENDING=[];sheet(()=>`<h2>Import nguyên liệu</h2><div class="lead">Từ Excel/Google Sheets: <b>File → Lưu dạng CSV (UTF-8)</b>, rồi chọn file ở đây.</div>
+  <div class="note">Các cột: <code>ten</code> <code>don_vi</code> <code>so_luong</code> <code>gia</code> <code>toi_thieu</code> <code>noi_mua</code> <code>dia_chi</code><br>Trùng tên → cộng thêm số lượng.</div>
+  <label class="upl"><div class="pv">${ic.file(24)}</div><span>Chọn file .csv<small>Xem trước trước khi nhập</small></span><input type="file" accept=".csv,text/csv" hidden onchange="readCSV(this)"></label>
+  <div id="csvPrev"></div>
+  <button class="link-btn" onclick="dlTemplate()">${ic.download(16)} Tải file mẫu</button>`)}
+function parseCSV(t){const rows=[];let row=[],cur='',q=false;const delim=(t.split('\n')[0].split(';').length>t.split('\n')[0].split(',').length)?';':',';
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c=='"'&&t[i+1]=='"'){cur+='"';i++}else if(c=='"')q=false;else cur+=c}
+    else if(c=='"')q=true;else if(c==delim){row.push(cur);cur=''}else if(c=='\n'){row.push(cur);rows.push(row);row=[];cur=''}else if(c!='\r')cur+=c}
+  if(cur||row.length){row.push(cur);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()))}
+function readCSV(input){const f=input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{
+  const rows=parseCSV(String(r.result).replace(/^﻿/,''));if(!rows.length){$('#csvPrev').innerHTML='<div class="note">File trống.</div>';return}
+  const h=rows.shift().map(x=>x.trim().toLowerCase());const g=(row,k)=>row[h.indexOf(k)]?.trim()||'';
+  const n=v=>+String(v).replace(/[^\d.,-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.')||0;
+  PENDING=rows.map(row=>({name:g(row,'ten'),unit:g(row,'don_vi'),stock:n(g(row,'so_luong')),price:n(g(row,'gia')),min:n(g(row,'toi_thieu')),store:g(row,'noi_mua'),addr:g(row,'dia_chi')})).filter(x=>x.name);
+  $('#csvPrev').innerHTML=PENDING.length?`<table class="pv"><tr><th>Tên</th><th>SL</th><th>Giá</th><th>Nơi mua</th></tr>${PENDING.slice(0,50).map(x=>`<tr><td>${esc(x.name)}</td><td>${num(x.stock)} ${esc(x.unit)}</td><td>${money(x.price)}</td><td>${esc(x.store)}</td></tr>`).join('')}</table>
+    ${PENDING.length>50?`<div style="font-size:12px;color:var(--muted)">…và ${PENDING.length-50} dòng nữa</div>`:''}
+    <button class="primary" onclick="doImport(this)">${ic.check(18)} Nhập ${PENDING.length} nguyên liệu</button>`:'<div class="note">Không đọc được dòng nào — kiểm tra lại tên cột (dòng đầu tiên).</div>'};r.readAsText(f,'utf-8')}
+async function doImport(btn){btn.disabled=true;let res;
+  const ok=await act(async()=>{res=await api('POST','/api/materials/import',{rows:PENDING})});
+  btn.disabled=false; if(ok){toast(`Đã thêm ${res.added} · cộng dồn ${res.merged} nguyên liệu`);U.sheet=null;go('stock')}}
+function dlTemplate(){const csv='﻿ten,don_vi,so_luong,gia,toi_thieu,noi_mua,dia_chi\nHạt ngọc trai 8mm,hạt,150,1200,50,Tiệm Hạt Xinh,12 Hàng Bồ Hà Nội\nVải lụa satin,m,5,45000,2,Chợ Đồng Xuân,Đồng Xuân Hà Nội\n';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='mau-nguyen-lieu.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+
+/* =========================================================
+   11. KẾ HOẠCH — gợi ý món theo kho + thời gian rảnh + lịch sử
+   ========================================================= */
+const GOALS = {
+  balance:{label:'Cân bằng',     hint:'Kết hợp lãi, món quen tay và dùng nguyên liệu dư.', w:[.4,.35,.25]},
+  profit: {label:'Lãi cao',      hint:'Ưu tiên món cho lãi nhiều nhất trên mỗi giờ làm.',  w:[.75,.15,.1]},
+  habit:  {label:'Món quen tay', hint:'Ưu tiên món bạn làm nhiều, làm nhanh và chắc tay.', w:[.2,.65,.15]},
+  clear:  {label:'Dọn kho',      hint:'Ưu tiên món dùng nguyên liệu đang tồn nhiều.',      w:[.2,.2,.6]},
+};
+function madeHistory(){const h={};S.logs.filter(l=>l.type==='made').forEach(l=>{const x=h[l.ref]||(h[l.ref]={n:0,times:0,last:0});x.n+=l.n;x.times++;x.last=Math.max(x.last,l.ts)});return h}
+
+function suggest(days, perDayMin, goal){
+  const H=madeHistory(), stock={}; S.materials.forEach(m=>stock[m.id]=m.stock);
+  const maxN=Math.max(1,...Object.values(H).map(x=>x.n));
+  const info=S.products.filter(p=>p.recipe.length&&p.minutes>0).map(p=>{
+    const c=cost(p), pph=(p.price-c)/p.minutes*60, h=H[p.id]||{n:0,times:0,last:0};
+    const surplus=p.recipe.filter(r=>{const m=mat(r.m);return m&&m.stock>m.min*2}).length/p.recipe.length;
+    return {p,c,pph,h,surplus};
+  });
+  const maxP=Math.max(1,...info.map(i=>i.pph)), w=GOALS[goal].w;
+  info.forEach(i=>i.score=w[0]*Math.max(0,i.pph)/maxP + w[1]*i.h.n/maxN + w[2]*i.surplus + .02);
+  // tham lam: mỗi vòng chọn món điểm cao nhất còn vừa thời gian (theo ngày) và vừa kho; giảm điểm món đã chọn để đa dạng
+  const bins=Array(days).fill(perDayMin), sched=Array.from({length:days},()=>({})), count={};
+  for(let guard=0;guard<2000;guard++){
+    let best=null,bs=-1;
+    for(const i of info){
+      if(!bins.some(b=>b>=i.p.minutes)) continue;
+      if(!i.p.recipe.every(r=>stock[r.m]>=r.q-1e-9)) continue;
+      const s=i.score*Math.pow(.78,count[i.p.id]||0); if(s>bs){bs=s;best=i}
+    }
+    if(!best) break;
+    const d=bins.findIndex(b=>b>=best.p.minutes); bins[d]-=best.p.minutes;
+    sched[d][best.p.id]=(sched[d][best.p.id]||0)+1; count[best.p.id]=(count[best.p.id]||0)+1;
+    best.p.recipe.forEach(r=>stock[r.m]-=r.q);
+  }
+  const items=info.filter(i=>count[i.p.id]).map(i=>({...i,n:count[i.p.id]})).sort((a,b)=>b.n*b.p.minutes-a.n*a.p.minutes);
+  const used=S.materials.map(m=>({m,used:m.stock-stock[m.id],after:stock[m.id]})).filter(x=>x.used>1e-9);
+  const blocked=info.filter(i=>!count[i.p.id]).map(i=>({...i,missing:i.p.recipe.map(r=>({m:mat(r.m),need:r.q-(mat(r.m)?.stock||0)})).filter(x=>x.m&&x.need>1e-9)}));
+  return {items,sched,bins,used,blocked,H,info,usedMin:days*perDayMin-bins.reduce((a,b)=>a+b,0)};
+}
+function dayLabel(i){const d=new Date();d.setDate(d.getDate()+i);return {n:d.getDate(),w:i===0?'Hôm nay':d.toLocaleDateString('vi-VN',{weekday:'short'})}}
+function openPlanner(){U.anim=true;U.sheet=null;U.back=null;U.page=plannerPage;render()}
+function setPl(k,v){U.pl[k]=v;render()}
+
+function plannerPage(){
+  const {days,hours,goal}=U.pl, R=suggest(days,hours*60,goal), H=R.H, total=days*hours*60;
+  const units=R.items.reduce((s,i)=>s+i.n,0), rev=R.items.reduce((s,i)=>s+i.n*i.p.price,0), profit=R.items.reduce((s,i)=>s+i.n*(i.p.price-i.c),0);
+  const madeUnits=Object.values(H).reduce((s,x)=>s+x.n,0), sessions=Object.values(H).reduce((s,x)=>s+x.times,0);
+  const fav=R.info.slice().sort((a,b)=>b.h.n-a.h.n)[0], best=R.info.slice().sort((a,b)=>b.pph-a.pph)[0];
+  const seg=(k,opts)=>`<div class="seg">${opts.map(([v,l])=>`<button class="${U.pl[k]===v?'on':''}" onclick="setPl('${k}',${typeof v==='string'?`'${v}'`:v})">${l}</button>`).join('')}</div>`;
+  const tags=i=>{const t=[];
+    if(i.h.n>0) t.push(`<span class="tag2">Quen tay · đã làm ${num(i.h.n)}</span>`); else t.push(`<span class="tag2">Thử món mới</span>`);
+    if(i.pph>0) t.push(`<span class="tag2 g">Lãi ${money(i.pph)}/giờ</span>`);
+    if(i.surplus>=.5) t.push(`<span class="tag2 o">Dùng nguyên liệu đang dư</span>`);
+    if(i.h.last && Date.now()-i.h.last>14*DAY) t.push(`<span class="tag2">${Math.floor((Date.now()-i.h.last)/DAY)} ngày chưa làm</span>`);
+    return t.join('')};
+  return `<div class="page">
+  <div class="topbar"><button class="icon-btn" onclick="U.page=null;render()" aria-label="Quay lại">${ic.back(22)}</button><h1>Kế hoạch làm đồ</h1></div>
+  <div class="hero-title" style="font-size:26px">Bạn rảnh<br>bao lâu?</div>
+  <div class="box"><h4>${ic.clock(17)} Thời gian rảnh <small>= ${dur(total)}</small></h4>
+    ${seg('days',[[1,'Hôm nay'],[2,'2 ngày'],[3,'3 ngày'],[5,'5 ngày'],[7,'1 tuần']])}
+    <div style="font-size:12.5px;color:var(--muted);margin:10px 0 6px;font-weight:600">Mỗi ngày làm được</div>
+    ${seg('hours',[[1,'1 giờ'],[2,'2 giờ'],[3,'3 giờ'],[4,'4 giờ'],[6,'6 giờ'],[8,'8 giờ']])}
+  </div>
+  <div class="box"><h4>${ic.gift(17)} Ưu tiên</h4>
+    ${seg('goal',Object.entries(GOALS).map(([k,g])=>[k,g.label]))}
+    <div style="font-size:12.5px;color:var(--muted);margin-top:8px">${GOALS[goal].hint}</div>
+  </div>
+  ${madeUnits?`<div class="section-h" style="padding-top:8px"><h3>Từ lịch sử làm đồ</h3></div>
+  <div class="insight">
+    <div><b>${num(madeUnits)} sp · ${sessions} lần làm</b>tổng đã ghi nhận</div>
+    ${fav&&fav.h.n?`<div><b>${fav.p.emoji} ${esc(fav.p.name)}</b>món bạn làm nhiều nhất (${num(fav.h.n)} sp)</div>`:''}
+    ${best?`<div><b>${best.p.emoji} ${money(best.pph)}/giờ</b>lãi theo giờ tốt nhất: ${esc(best.p.name)}</div>`:''}
+  </div>`:`<div class="note" style="margin:8px 16px">Chưa có lịch sử làm đồ — gợi ý tạm dựa trên lãi và tồn kho. Mỗi lần bấm “Xong” hoặc ghi nhận lô sản xuất, gợi ý sẽ hiểu bạn hơn.</div>`}
+  <div class="box" style="margin-top:16px;background:var(--p3);border-color:var(--p3)">
+    <h4 style="color:var(--ink)">✨ Gợi ý cho bạn</h4>
+    ${units?`<div class="kv" style="margin-top:4px"><div style="background:var(--bg)"><small>Thành phẩm</small><b>${units} sp</b></div><div style="background:var(--bg)"><small>Doanh thu</small><b>${money(rev)}</b></div><div style="background:var(--bg)"><small>Lãi dự kiến</small><b style="color:var(--ink)">${money(profit)}</b></div></div>
+    <div class="meter"><i style="width:${R.usedMin/total*100}%"></i></div>
+    <div style="font-size:12px;color:var(--muted);margin-top:4px">Dùng ${dur(R.usedMin)} / ${dur(total)} rảnh</div>
+    <div style="margin-top:6px">${R.items.map(i=>`<div class="sug" onclick="U.back=plannerPage;openProduct('${i.p.id}')"><div class="thumb">${img(i.p.photo,i.p.emoji,'sm')}</div>
+      <div style="flex:1;min-width:0"><div class="nm">${esc(i.p.name)}</div><div style="font-size:12.5px;color:var(--muted)">${dur(i.p.minutes)}/sp · tổng ${dur(i.p.minutes*i.n)}</div><div class="tags">${tags(i)}</div></div>
+      <span class="n">× ${i.n}</span></div>`).join('')}</div>`
+    :`<div style="color:var(--muted);font-size:14px">${S.products.length?'Chưa có món nào vừa với thời gian / kho hiện tại. Thử tăng thời gian rảnh hoặc xem phần “Sắp làm được” bên dưới.':'Hãy tạo thành phẩm (công thức) trước để nhận gợi ý.'}</div>`}
+  </div>
+  ${units?`<div class="box"><h4>${ic.clock(17)} Lịch theo ngày</h4>
+    ${R.sched.map((d,i)=>{const L=dayLabel(i),e=Object.entries(d);return `<div class="day"><div class="dl"><b>${L.n}</b><small>${L.w}</small></div><div class="dr">
+      ${e.length?e.map(([pid,n])=>{const p=prod(pid);return `<div class="slot"><span>${p.emoji} ${n} × ${esc(p.name)}</span><span>${dur(p.minutes*n)}</span></div>`}).join(''):'<div class="slot"><span style="color:var(--muted)">Nghỉ ngơi ☕</span></div>'}
+      <div class="free">${R.bins[i]>0?'còn trống '+dur(R.bins[i]):'kín lịch'}</div></div></div>`}).join('')}
+  </div>
+  <div class="box"><h4>${ic.box(17)} Nguyên liệu sẽ dùng</h4>
+    ${R.used.map(x=>`<div class="rrow"><span>${x.m.emoji}</span><span class="nm">${esc(x.m.name)}${x.after<x.m.min?'<div class="warn">Sau kế hoạch dưới mức tối thiểu — nên mua thêm</div>':''}</span><span class="need">−${num(x.used)} ${esc(x.m.unit)}</span><span class="have">còn ${num(x.after)}</span></div>`).join('')}
+  </div>`:''}
+  ${R.blocked.some(b=>b.missing.length)?`<div class="box"><h4>${ic.alert(17)} Sắp làm được <small>mua thêm là làm ngay</small></h4>
+    ${R.blocked.filter(b=>b.missing.length).map(b=>`<div class="sug"><div class="thumb">${img(b.p.photo,b.p.emoji,'sm')}</div><div style="flex:1">
+      <div class="nm">${esc(b.p.name)}</div>${b.missing.map(x=>`<div style="font-size:12.5px;color:var(--muted)">Thiếu <b style="color:var(--ink)">${num(x.need)} ${esc(x.m.unit)}</b> ${esc(x.m.name)}${store(x.m.store)?' · mua ở '+esc(store(x.m.store).name):''}</div>`).join('')}</div></div>`).join('')}
+  </div>`:''}
+  <div style="padding:6px 16px 40px">
+    ${S.plan&&units?`<div class="note">Bạn đang có một kế hoạch. Lưu kế hoạch mới sẽ thay thế kế hoạch cũ.</div>`:''}
+    ${units?`<button class="primary" onclick="savePlan(this)">${ic.check(18)} Lưu kế hoạch ${units} sản phẩm</button>`:''}
+  </div></div>`;
+}
+async function savePlan(btn){btn.disabled=true;const {days,hours,goal}=U.pl,R=suggest(days,hours*60,goal);
+  const plan={goal,hours,days:R.sched.map(d=>Object.entries(d).map(([p,n])=>({p,n})))};
+  if(await act(()=>api('PUT','/api/plan',{plan}),'Đã lưu kế hoạch')){U.page=null;U.view='home';render();$('#sc').scrollTop=0}else btn.disabled=false}
+function planCard(){const P=S.plan; if(!P) return '';
+  const all=P.days.flat().filter(x=>prod(x.p)), tot=all.reduce((s,x)=>s+x.n,0), done=all.reduce((s,x)=>s+x.done,0);
+  const di=P.days.findIndex(d=>d.some(x=>x.done<x.n&&prod(x.p)));
+  const lbl=i=>{const d=new Date(P.created);d.setDate(d.getDate()+i);return d.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'numeric'})};
+  return `<div class="plan-card"><div class="hd">${ic.clock(18)}<b>Kế hoạch · ${done}/${tot} sp</b>
+    <button class="link-btn" style="padding:0" onclick="openPlanner()">Lập lại</button><button class="x" onclick="cancelPlan()" aria-label="Hủy kế hoạch">${ic.x(13)}</button></div>
+    <div class="meter"><i style="width:${tot?done/tot*100:0}%"></i></div>
+    ${di<0?`<div style="margin-top:10px;font-size:14px;color:var(--ink);font-weight:600">🎉 Đã hoàn thành kế hoạch!</div>`:
+    `<div style="font-size:12.5px;color:var(--muted);margin:10px 0 2px">Ngày ${di+1}/${P.days.length} · ${lbl(di)}</div>
+    ${P.days[di].map((x,ii)=>{const p=prod(x.p);if(!p)return '';const ok=x.done>=x.n;return `<div class="it ${ok?'done':''}"><span>${p.emoji}</span><span class="nm">${esc(p.name)} <span style="color:var(--muted)">${x.done}/${x.n}</span></span>
+      ${ok?`<span style="color:var(--ink)">${ic.check(18)}</span>`:`<button class="mini-btn" onclick="doneOne(this,${di},${ii})">Xong 1</button>`}</div>`}).join('')}`}
+  </div>`}
+function cancelPlan(){if(confirm('Hủy kế hoạch hiện tại?'))act(()=>api('PUT','/api/plan',{plan:null}),'Đã hủy kế hoạch')}
+async function doneOne(btn,di,ii){btn.disabled=true;const p=prod(S.plan.days[di][ii].p);
+  if(!await act(()=>api('POST','/api/plan/done',{day:di,idx:ii}),'Đã trừ kho · '+p.name)) btn.disabled=false}
+
+/* =========================================================
+   12. NHÓM & ĐĂNG NHẬP
+   ========================================================= */
+function saveFestival(on){S.profile.festival=on;render();api('PUT','/api/profile',{festival:on}).catch(e=>toast(e.message))}
+
+function openMemberForm(id){
+  sheet(()=>{const u=id?member(id):null, self=u&&u.id===S.me.id; return `<h2>${u?'Sửa thành viên':'Thêm thành viên'}</h2>
+  <div class="lead">${u?'Đặt lại PIN sẽ đăng xuất người này khỏi mọi thiết bị.':'Gửi tên và mã PIN cho người đó để họ đăng nhập trên điện thoại của mình.'}</div>
+  <form onsubmit="saveMember(event,'${id||''}')">
+    <div class="f"><label>Tên</label><input class="in" name="name" required maxlength="40" value="${esc(u?.name||'')}" placeholder="VD: Linh"></div>
+    <div class="f"><label>${u?'Đặt lại mã PIN (để trống nếu giữ nguyên)':'Mã PIN (ít nhất 4 ký tự)'}</label><input class="in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" maxlength="32" ${u?'':'required'}></div>
+    <div class="f"><label>Quyền</label><select class="in" name="role">${['member','owner'].map(r=>`<option value="${r}" ${(u?.role||'member')===r?'selected':''}>${ROLE(r)}${r==='owner'?' — quản lý thành viên':''}</option>`).join('')}</select></div>
+    <button class="primary">${ic.check(18)} Lưu</button>
+    ${u&&!self?`<button type="button" class="del" onclick="delMember('${u.id}')">Xóa khỏi nhóm</button>`:''}
+  </form>`})}
+async function saveMember(e,id){e.preventDefault();const form=e.target,fd=new FormData(form);
+  const b={name:fd.get('name'),role:fd.get('role')}; if(fd.get('pin')) b.pin=fd.get('pin');
+  await submitting(form,async()=>{ if(await act(()=>id?api('PUT',`/api/members/${id}`,b):api('POST','/api/members',b),'Đã lưu thành viên')) closeSheet(); });
+}
+function delMember(id){const u=member(id);if(!confirm(`Xóa ${u.name} khỏi nhóm? Hoạt động cũ của họ vẫn giữ trên bảng tin.`))return;
+  act(()=>api('DELETE',`/api/members/${id}`),'Đã xóa thành viên').then(ok=>ok&&closeSheet())}
+function openPinForm(){sheet(()=>`<h2>Đổi mã PIN</h2><div class="lead">Các thiết bị khác đang đăng nhập tài khoản này sẽ bị đăng xuất.</div>
+  <form onsubmit="savePin(event)">
+    <div class="f"><label>Mã PIN hiện tại</label><input class="in" name="current" type="password" inputmode="numeric" autocomplete="current-password" required></div>
+    <div class="f"><label>Mã PIN mới (ít nhất 4 ký tự)</label><input class="in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" maxlength="32" required></div>
+    <div class="f"><label>Nhập lại mã PIN mới</label><input class="in" name="pin2" type="password" inputmode="numeric" autocomplete="new-password" required></div>
+    <button class="primary">${ic.check(18)} Đổi mã PIN</button></form>`)}
+async function savePin(e){e.preventDefault();const form=e.target,fd=new FormData(form);
+  if(fd.get('pin')!==fd.get('pin2')){toast('Hai lần nhập PIN mới không khớp');return}
+  await submitting(form,async()=>{ if(await act(()=>api('PUT','/api/auth/pin',{current:fd.get('current'),pin:fd.get('pin')}),'Đã đổi mã PIN')) closeSheet(); });
+}
+async function logout(){await api('POST','/api/auth/logout').catch(()=>{});S=null;U.view='home';U.sheet=null;U.page=null;boot()}
+
+/* ---- màn đăng nhập / tạo nhóm lần đầu ---- */
+let AUTH=null;
+function authShell(inner){
+  applyTheme(AUTH.brand.theme);
+  $('#app').innerHTML=`<div class="scroll" style="padding-bottom:30px"><div class="cover" style="height:170px">${coverPattern()}
+    ${activeFestival()?`<span class="fest-badge">✦ ${activeFestival().greet||activeFestival().name}</span>`:''}</div>
+    <div class="auth"><div class="auth-logo"><img src="/icon.svg" alt=""></div><div class="brand-name" style="margin-top:6px">${esc(AUTH.brand.name)}</div>${inner}</div></div>`;
+}
+function renderSetup(){
+  authShell(`<div class="lead" style="margin:6px 0 18px">Chào mừng! Tạo tài khoản <b>chủ xưởng</b> để bắt đầu. Sau đó bạn có thể thêm các thành viên khác.</div>
+  <form onsubmit="doSetup(event)">
+    <div class="f"><label>Tên của bạn</label><input class="in" name="name" required maxlength="40" placeholder="VD: Mai" autocomplete="username"></div>
+    <div class="f"><label>Tên thương hiệu / xưởng</label><input class="in" name="brand" maxlength="80" placeholder="VD: Len & Hạt Studio"></div>
+    <div class="f2"><div class="f"><label>Mã PIN (≥ 4 ký tự)</label><input class="in pin-in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" maxlength="32" required></div>
+    <div class="f"><label>Nhập lại PIN</label><input class="in pin-in" name="pin2" type="password" inputmode="numeric" autocomplete="new-password" required></div></div>
+    <button class="primary">${ic.check(18)} Tạo nhóm</button>
+  </form>`);
+}
+async function doSetup(e){e.preventDefault();const form=e.target,fd=new FormData(form);
+  if(fd.get('pin')!==fd.get('pin2')){toast('Hai lần nhập PIN không khớp');return}
+  await submitting(form,async()=>{try{
+    await api('POST','/api/auth/setup',{name:fd.get('name'),pin:fd.get('pin')});
+    if(fd.get('brand')) await api('PUT','/api/profile',{name:fd.get('brand')});
+    await boot(); toast('Đã tạo nhóm 🎉');
+  }catch(err){toast(err.message)}});
+}
+function renderLogin(){
+  const pick=AUTH.pick && AUTH.members.find(u=>u.id===AUTH.pick);
+  authShell(pick?`
+    <div class="lead" style="margin:6px 0 18px">Nhập mã PIN của bạn</div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:14px">${memberAv(pick,'','width:72px;height:72px;font-size:28px')}<b>${esc(pick.name)}</b></div>
+    <form onsubmit="doLogin(event)">
+      <input type="text" name="username" value="${esc(pick.name)}" autocomplete="username" hidden>
+      <input class="in pin-in" style="text-align:center" name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••" required autofocus>
+      <button class="primary" style="margin-top:16px">Đăng nhập</button>
+      <button type="button" class="ghost" onclick="AUTH.pick=null;renderLogin()">Không phải ${esc(pick.name)}?</button>
+    </form>`
+  :`<div class="lead" style="margin:6px 0 18px">Ai đang dùng app?</div>
+    <div class="who">${AUTH.members.map(u=>`<button class="who-btn" onclick="AUTH.pick='${u.id}';renderLogin()">${memberAv(u,'','width:64px;height:64px;font-size:24px')}<span>${esc(u.name)}</span></button>`).join('')}</div>
+    <div style="font-size:12.5px;color:var(--muted);margin-top:18px;text-align:center">Chưa có tài khoản? Nhờ chủ xưởng thêm bạn vào nhóm.</div>`);
+  const pin=$('.pin-in'); if(pin) pin.focus();
+}
+async function doLogin(e){e.preventDefault();const form=e.target,fd=new FormData(form);
+  await submitting(form,async()=>{try{
+    await api('POST','/api/auth/login',{userId:AUTH.pick,pin:fd.get('pin')});
+    AUTH.pick=null; await boot();
+  }catch(err){toast(err.message);form.pin.value='';form.pin.focus()}});
+}
+
+/* =========================================================
+   13. KHỞI ĐỘNG
+   ========================================================= */
+async function boot(){
+  try{
+    const st=await api('GET','/api/auth/status');
+    if(st.user){ AUTH=null; await refresh(); render(); return; }
+    AUTH={...st, pick: st.members.length===1 ? st.members[0].id : (AUTH?.pick||null)};
+    st.setup ? renderSetup() : renderLogin();
+  }catch(e){ $('#app').innerHTML=`<div class="empty" style="margin:auto">Không kết nối được server.<br>Kiểm tra lệnh <code>npm start</code> còn chạy không.<br><br><button class="ghost" style="width:auto;padding:10px 18px" onclick="boot()">Thử lại</button></div>`; }
+}
+// Nhóm nhỏ dùng chung: khi quay lại app thì tải dữ liệu mới nhất (nếu không đang nhập form)
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && S && !U.sheet) refresh().then(render).catch(()=>{}); });
+boot();
