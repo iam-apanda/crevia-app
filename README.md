@@ -139,7 +139,7 @@ Lần đầu mở app sẽ hiện màn **tạo nhóm**: nhập tên, tên thươ
 
 Mỗi người chọn tên mình rồi nhập mã PIN. Nếu nhóm chỉ có 1 người, app vào thẳng bước nhập PIN.
 
-- **Mã PIN:** từ 4 đến 32 ký tự, có thể là số hoặc chữ.
+- **Mã PIN:** đúng 6 chữ số, áp dụng khi tạo nhóm, thêm thành viên, đặt lại hoặc tự đổi PIN. Ai đã đặt PIN theo quy định cũ (4–32 ký tự) vẫn đăng nhập bằng PIN đó được; khi đổi PIN thì phải chọn PIN 6 số.
 - **Ghi nhớ đăng nhập:** 30 ngày trên mỗi thiết bị. Bấm **Đăng xuất** trong màn **Giao diện** để thoát sớm.
 - **Sai PIN 5 lần liên tiếp:** khóa đăng nhập 5 phút cho tài khoản đó từ cùng địa chỉ mạng. Số lần sai được lưu trong database nên vẫn giữ khi server khởi động lại.
 
@@ -172,7 +172,7 @@ Bảng tin ghi rõ ai đã thêm nguyên liệu, nhập hóa đơn hay làm hàn
 - **Mã PIN** được băm bằng scrypt, server không lưu PIN gốc.
 - **Phiên đăng nhập** lưu trong cookie mà JavaScript trên trang không đọc được.
 - **Ảnh hóa đơn và ảnh sản phẩm** chỉ người đã đăng nhập mới xem được.
-- **Bản trên Vercel:** chạy HTTPS, cookie đăng nhập có thêm cờ `Secure`. Ai có đường dẫn cũng thấy được màn đăng nhập và danh sách tên thành viên, nên mã PIN là lớp bảo vệ duy nhất: hãy đặt PIN từ 6 ký tự trở lên.
+- **Bản trên Vercel:** chạy HTTPS, cookie đăng nhập có thêm cờ `Secure`. Ai có đường dẫn cũng thấy được màn đăng nhập và danh sách tên thành viên, nên mã PIN là lớp bảo vệ duy nhất: tránh PIN dễ đoán như 123456 hay ngày sinh, và nên đổi những PIN cũ ngắn hơn 6 số.
 - **Bản chạy trên máy:** chạy HTTP trong mạng nhà, nên chỉ dùng ở mạng nhà hoặc xưởng. Ở mạng công cộng, hãy đặt `HOST=127.0.0.1`.
 
 ## Bảng màu và giao diện lễ hội

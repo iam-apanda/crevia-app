@@ -13,7 +13,7 @@ test.before(async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
   // tạo chủ xưởng → các test bên dưới chạy với phiên đăng nhập này
-  await call('POST', '/api/auth/setup', { name: 'Mai', pin: '1234' });
+  await call('POST', '/api/auth/setup', { name: 'Mai', pin: '123456' });
 });
 test.after(async () => { await new Promise(r => server.close(r)); fs.rmSync(dataDir, { recursive: true, force: true }); });
 
@@ -145,7 +145,7 @@ test('dữ liệu mẫu trên database mới + chặn đọc file ngoài thư m�
   const b = `http://127.0.0.1:${srv.address().port}`;
   try {
     const J = { 'Content-Type': 'application/json' };
-    const su = await fetch(b + '/api/auth/setup', { method: 'POST', headers: J, body: JSON.stringify({ name: 'An', pin: '0000' }) });
+    const su = await fetch(b + '/api/auth/setup', { method: 'POST', headers: J, body: JSON.stringify({ name: 'An', pin: '000000' }) });
     const ck = su.headers.get('set-cookie').split(';')[0];
     assert.equal((await fetch(b + '/api/seed', { method: 'POST', headers: { ...J, cookie: ck }, body: '{}' })).status, 200);
     const s = await (await fetch(b + '/api/state', { headers: { cookie: ck } })).json();

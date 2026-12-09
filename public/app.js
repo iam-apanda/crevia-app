@@ -829,7 +829,7 @@ function openMemberForm(id){
   <div class="lead">${u?'Đặt lại PIN sẽ đăng xuất người này khỏi mọi thiết bị.':'Gửi tên và mã PIN cho người đó để họ đăng nhập trên điện thoại của mình.'}</div>
   <form onsubmit="saveMember(event,'${id||''}')">
     <div class="f"><label>Tên</label><input class="in" name="name" required maxlength="40" value="${esc(u?.name||'')}" placeholder="VD: Linh"></div>
-    <div class="f"><label>${u?'Đặt lại mã PIN (để trống nếu giữ nguyên)':'Mã PIN (ít nhất 4 ký tự)'}</label><input class="in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" maxlength="32" ${u?'':'required'}></div>
+    <div class="f"><label>${u?'Đặt lại mã PIN (6 chữ số, để trống nếu giữ nguyên)':'Mã PIN (6 chữ số)'}</label><input class="in" name="pin" ${NEW_PIN} ${u?'':'required'}></div>
     <div class="f"><label>Quyền</label><select class="in" name="role">${['member','owner'].map(r=>`<option value="${r}" ${(u?.role||'member')===r?'selected':''}>${ROLE(r)}${r==='owner'?' — quản lý thành viên':''}</option>`).join('')}</select></div>
     <button class="primary">${ic.check(18)} Lưu</button>
     ${u&&!self?`<button type="button" class="del" onclick="delMember('${u.id}')">Xóa khỏi nhóm</button>`:''}
@@ -843,14 +843,18 @@ function delMember(id){const u=member(id);if(!confirm(`Xóa ${u.name} khỏi nh�
 function openPinForm(){sheet(()=>`<h2>Đổi mã PIN</h2><div class="lead">Các thiết bị khác đang đăng nhập tài khoản này sẽ bị đăng xuất.</div>
   <form onsubmit="savePin(event)">
     <div class="f"><label>Mã PIN hiện tại</label><input class="in" name="current" type="password" inputmode="numeric" autocomplete="current-password" required></div>
-    <div class="f"><label>Mã PIN mới (ít nhất 4 ký tự)</label><input class="in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" maxlength="32" required></div>
-    <div class="f"><label>Nhập lại mã PIN mới</label><input class="in" name="pin2" type="password" inputmode="numeric" autocomplete="new-password" required></div>
+    <div class="f"><label>Mã PIN mới (6 chữ số)</label><input class="in" name="pin" ${NEW_PIN} required></div>
+    <div class="f"><label>Nhập lại mã PIN mới</label><input class="in" name="pin2" ${NEW_PIN} required></div>
     <button class="primary">${ic.check(18)} Đổi mã PIN</button></form>`)}
 async function savePin(e){e.preventDefault();const form=e.target,fd=new FormData(form);
   if(fd.get('pin')!==fd.get('pin2')){toast('Hai lần nhập PIN mới không khớp');return}
   await submitting(form,async()=>{ if(await act(()=>api('PUT','/api/auth/pin',{current:fd.get('current'),pin:fd.get('pin')}),'Đã đổi mã PIN')) closeSheet(); });
 }
 async function logout(){await api('POST','/api/auth/logout').catch(()=>{});S=null;U.view='home';U.sheet=null;U.page=null;boot()}
+
+/* Ô nhập PIN mới: đúng 6 chữ số (server cũng kiểm tra). Ô đăng nhập và ô "PIN hiện tại" không giới hạn,
+   để ai đã đặt PIN 4–5 ký tự trước đây vẫn đăng nhập và đổi sang PIN 6 số được. */
+const NEW_PIN = 'type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6}" minlength="6" maxlength="6"';
 
 /* ---- màn đăng nhập / tạo nhóm lần đầu ---- */
 let AUTH=null;
@@ -866,8 +870,8 @@ function renderSetup(){
   <form onsubmit="doSetup(event)">
     <div class="f"><label>Tên của bạn</label><input class="in" name="name" required maxlength="40" placeholder="VD: Mai" autocomplete="username"></div>
     <div class="f"><label>Tên thương hiệu / xưởng</label><input class="in" name="brand" maxlength="80" placeholder="VD: Len & Hạt Studio"></div>
-    <div class="f2"><div class="f"><label>Mã PIN (≥ 4 ký tự)</label><input class="in pin-in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" maxlength="32" required></div>
-    <div class="f"><label>Nhập lại PIN</label><input class="in pin-in" name="pin2" type="password" inputmode="numeric" autocomplete="new-password" required></div></div>
+    <div class="f2"><div class="f"><label>Mã PIN (6 chữ số)</label><input class="in pin-in" name="pin" ${NEW_PIN} required></div>
+    <div class="f"><label>Nhập lại PIN</label><input class="in pin-in" name="pin2" ${NEW_PIN} required></div></div>
     <button class="primary">${ic.check(18)} Tạo nhóm</button>
   </form>`);
 }
@@ -918,6 +922,7 @@ function fieldMsg(el){
   const v=el.validity, n=el.type==='number';
   if(v.valueMissing) return el.tagName==='SELECT'?'Hãy chọn một mục':/^(rq|iq|stock)$/.test(el.name)?'Hãy nhập số lượng':el.name==='minutes'?'Hãy nhập số phút':n?'Hãy nhập một con số':'Bạn chưa điền ô này';
   if(v.badInput) return 'Hãy nhập một con số';
+  if(/^pin2?$/.test(el.name) && (v.patternMismatch||v.tooShort)) return 'Mã PIN gồm đúng 6 chữ số';
   if(v.rangeUnderflow) return 'Nhỏ nhất là '+el.min;
   if(v.rangeOverflow) return 'Lớn nhất là '+el.max;
   if(v.tooShort) return 'Cần ít nhất '+el.minLength+' ký tự (đang có '+el.value.length+')';

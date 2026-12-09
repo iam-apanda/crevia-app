@@ -23,10 +23,12 @@ async function verifyPin(pin, stored) {
   const got = await scrypt(pin, Buffer.from(salt, 'hex'), 32);
   return crypto.timingSafeEqual(got, Buffer.from(key, 'hex'));
 }
+// PIN mới (tạo nhóm, thêm thành viên, đặt lại, tự đổi) phải đúng 6 chữ số.
+// Đăng nhập không dùng hàm này, nên PIN cũ 4–32 ký tự đặt trước đây vẫn đăng nhập được.
+const PIN_LEN = 6;
 function checkPin(pin) {
   const s = (pin ?? '').toString();
-  if (s.length < 4) throw bad('Mã PIN cần ít nhất 4 ký tự');
-  if (s.length > 32) throw bad('Mã PIN tối đa 32 ký tự');
+  if (!new RegExp(`^\\d{${PIN_LEN}}$`).test(s)) throw bad(`Mã PIN phải gồm đúng ${PIN_LEN} chữ số`);
   return s;
 }
 function checkName(name) {
@@ -141,4 +143,4 @@ function createAuth(sql) {
   };
 }
 
-module.exports = { createAuth };
+module.exports = { createAuth, hashPin }; // hashPin: để test tạo tài khoản có PIN kiểu cũ

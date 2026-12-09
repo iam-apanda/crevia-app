@@ -5,6 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createServer } = require('../server');
+const { hashPin } = require('../auth');
 
 let server, base, dataDir;
 test.before(async () => {
@@ -37,11 +38,13 @@ test('chưa có ai: cần tạo nhóm, mọi API dữ liệu bị chặn', async
 
 test('tạo chủ xưởng: cookie HttpOnly, chỉ tạo được 1 lần', async () => {
   assert.equal((await owner('POST', '/api/auth/setup', { name: 'Mai', pin: '12' })).status, 400); // PIN quá ngắn
-  const r = await owner('POST', '/api/auth/setup', { name: 'Mai', pin: '2468' });
+  assert.equal((await owner('POST', '/api/auth/setup', { name: 'Mai', pin: '2468' })).status, 400); // PIN mới phải đủ 6 số
+  assert.equal((await owner('POST', '/api/auth/setup', { name: 'Mai', pin: 'abcdef' })).status, 400); // chỉ nhận chữ số
+  const r = await owner('POST', '/api/auth/setup', { name: 'Mai', pin: '246802' });
   assert.equal(r.status, 200);
   assert.match(r.setCookie, /HttpOnly/); assert.match(r.setCookie, /SameSite=Lax/);
   assert.equal(r.body.user.role, 'owner');
-  assert.equal((await guest('POST', '/api/auth/setup', { name: 'Kẻ lạ', pin: '9999' })).status, 409);
+  assert.equal((await guest('POST', '/api/auth/setup', { name: 'Kẻ lạ', pin: '999999' })).status, 409);
   assert.equal((await owner('GET', '/api/state')).body.me.name, 'Mai');
 });
 
@@ -51,18 +54,18 @@ test('thao tác ghi phải gửi JSON (chặn form giả từ trang khác)', asy
 });
 
 test('chủ xưởng thêm thành viên; thành viên đăng nhập bằng PIN', async () => {
-  linhId = (await owner('POST', '/api/members', { name: 'Linh', pin: '1111' })).body.id;
-  assert.equal((await owner('POST', '/api/members', { name: 'linh', pin: '2222' })).status, 400); // trùng tên
+  linhId = (await owner('POST', '/api/members', { name: 'Linh', pin: '111111' })).body.id;
+  assert.equal((await owner('POST', '/api/members', { name: 'linh', pin: '222222' })).status, 400); // trùng tên
   const st = await guest('GET', '/api/auth/status');
   assert.deepEqual(st.body.members.map(m => m.name), ['Mai', 'Linh']);
   assert.ok(!('pin_hash' in st.body.members[0]));
-  assert.equal((await linh('POST', '/api/auth/login', { userId: linhId, pin: '0000' })).status, 401);
-  const ok = await linh('POST', '/api/auth/login', { userId: linhId, pin: '1111' });
+  assert.equal((await linh('POST', '/api/auth/login', { userId: linhId, pin: '000000' })).status, 401);
+  const ok = await linh('POST', '/api/auth/login', { userId: linhId, pin: '111111' });
   assert.equal(ok.status, 200); assert.equal(ok.body.user.role, 'member');
 });
 
 test('thành viên không quản lý được nhóm', async () => {
-  assert.equal((await linh('POST', '/api/members', { name: 'Hoa', pin: '1234' })).status, 403);
+  assert.equal((await linh('POST', '/api/members', { name: 'Hoa', pin: '123456' })).status, 403);
   assert.equal((await linh('DELETE', `/api/members/${linhId}`)).status, 403);
 });
 
@@ -83,9 +86,9 @@ test('hoạt động ghi đúng người; lượt thích tính riêng từng ng�
 
 test('đổi PIN: phải đúng PIN cũ, thiết bị khác bị đăng xuất', async () => {
   const linh2 = client();
-  await linh2('POST', '/api/auth/login', { userId: linhId, pin: '1111' });
-  assert.equal((await linh('PUT', '/api/auth/pin', { current: 'sai', pin: '5555' })).status, 400);
-  assert.equal((await linh('PUT', '/api/auth/pin', { current: '1111', pin: '5555' })).status, 200);
+  await linh2('POST', '/api/auth/login', { userId: linhId, pin: '111111' });
+  assert.equal((await linh('PUT', '/api/auth/pin', { current: 'sai', pin: '555555' })).status, 400);
+  assert.equal((await linh('PUT', '/api/auth/pin', { current: '111111', pin: '555555' })).status, 200);
   assert.equal((await linh('GET', '/api/state')).status, 200);   // thiết bị đang dùng vẫn giữ
   assert.equal((await linh2('GET', '/api/state')).status, 401);  // thiết bị kia bị đăng xuất
 });
@@ -95,7 +98,7 @@ test('sai PIN 5 lần thì khóa tạm', async () => {
   for (let i = 0; i < 4; i++) assert.equal((await bad('POST', '/api/auth/login', { userId: linhId, pin: 'x' + i })).status, 401);
   const fifth = await bad('POST', '/api/auth/login', { userId: linhId, pin: 'x5' });
   assert.equal(fifth.status, 401); assert.match(fifth.body.error, /5 phút/);
-  assert.equal((await bad('POST', '/api/auth/login', { userId: linhId, pin: '5555' })).status, 429); // đúng PIN cũng phải chờ
+  assert.equal((await bad('POST', '/api/auth/login', { userId: linhId, pin: '555555' })).status, 429); // đúng PIN cũng phải chờ
 });
 
 test('không được hạ quyền / xóa chủ xưởng cuối cùng, không tự xóa mình', async () => {
@@ -112,4 +115,13 @@ test('đăng xuất và xóa thành viên làm mất phiên; hoạt động cũ 
   assert.ok(s.logs.some(l => l.type === 'material' && l.user === null)); // giữ hoạt động, bỏ người
   await owner('POST', '/api/auth/logout');
   assert.equal((await owner('GET', '/api/state')).status, 401);
+});
+
+test('PIN cũ 4 số (đặt trước khi bắt buộc 6 số) vẫn đăng nhập được, rồi đổi sang 6 số', async () => {
+  await server.app.sql.query('INSERT INTO users(id,name,role,pin_hash,color,created) VALUES(?,?,?,?,?,?)',
+    ['ucu', 'Cũ', 'member', await hashPin('1357'), 1, Date.now()]);
+  const old = client();
+  assert.equal((await old('POST', '/api/auth/login', { userId: 'ucu', pin: '1357' })).status, 200);
+  assert.equal((await old('PUT', '/api/auth/pin', { current: '1357', pin: '2468' })).status, 400); // PIN mới vẫn phải 6 số
+  assert.equal((await old('PUT', '/api/auth/pin', { current: '1357', pin: '135790' })).status, 200);
 });
