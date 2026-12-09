@@ -37,6 +37,20 @@ test('kho trống lúc đầu, có hồ sơ mặc định', async () => {
 });
 
 let mA, mB, prodId;
+test('màn đăng nhập thấy ảnh đại diện shop (chỉ ảnh này, không thấy ảnh khác)', async () => {
+  const pub = async () => (await (await fetch(base + '/api/auth/status')).json()).brand;
+  assert.equal((await pub()).avatar, null);                 // chưa có ảnh → giao diện hiện chữ cái đầu
+  await ok('PUT', '/api/profile', { avatar: PNG });
+  const av = (await pub()).avatar;
+  assert.match(av, /^\/api\/uploads\/img_.+\.png$/);
+  assert.equal((await fetch(base + av)).status, 200);       // không cần đăng nhập
+  await ok('PUT', '/api/profile', { cover: PNG });
+  const cover = (await state()).profile.cover;
+  assert.equal((await fetch(base + cover)).status, 401);   // ảnh khác (ảnh bìa) vẫn khóa
+  await ok('PUT', '/api/profile', { avatar: null, cover: null });
+  assert.equal((await fetch(base + av)).status, 401);      // đổi/bỏ ảnh đại diện thì ảnh cũ không còn mở công khai
+});
+
 test('tạo nguyên liệu kèm nơi mua mới và ảnh', async () => {
   mA = (await ok('POST', '/api/materials', { name: 'Hạt gỗ', unit: 'hạt', stock: 100, min: 20, price: 500, store: '__new', newStore: { name: 'Tiệm A', address: '1 Phố B' }, photo: PNG })).id;
   mB = (await ok('POST', '/api/materials', { name: 'Dây dù', unit: 'm', stock: 3, price: 2000 })).id;

@@ -175,7 +175,7 @@ Bảng tin ghi rõ ai đã thêm nguyên liệu, nhập hóa đơn hay làm hàn
 
 - **Mã PIN** được băm bằng scrypt, server không lưu PIN gốc.
 - **Phiên đăng nhập** lưu trong cookie mà JavaScript trên trang không đọc được.
-- **Ảnh hóa đơn và ảnh sản phẩm** chỉ người đã đăng nhập mới xem được.
+- **Ảnh hóa đơn, ảnh nguyên liệu, ảnh sản phẩm và ảnh bìa** chỉ người đã đăng nhập mới xem được. Riêng **ảnh đại diện shop** ai mở trang cũng thấy, vì nó hiện ở màn đăng nhập.
 - **Bản trên Vercel:** chạy HTTPS, cookie đăng nhập có thêm cờ `Secure`. Ai có đường dẫn cũng thấy được màn đăng nhập và danh sách tên thành viên, nên mã PIN là lớp bảo vệ duy nhất: hãy đặt PIN từ 6 ký tự trở lên.
 - **Bản chạy trên máy:** chạy HTTP trong mạng nhà, nên chỉ dùng ở mạng nhà hoặc xưởng. Ở mạng công cộng, hãy đặt `HOST=127.0.0.1`.
 

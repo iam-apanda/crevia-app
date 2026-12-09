@@ -361,3 +361,5 @@ html.fest-xmas body{background:var(--p1)}
 .qr-meta b{color:var(--text);font-variant-numeric:tabular-nums}
 .qr-note{margin-top:10px;padding:9px 12px;border-radius:12px;background:var(--p3);color:var(--sub);font-size:12.5px;line-height:1.4}
 .qr-note + .primary,.qr-note + .ghost{margin-top:14px}
+/* Ảnh đại diện shop ở màn đăng nhập: cùng cỡ với khung logo, tròn như ở trang chủ */
+.auth-av{box-shadow:0 8px 24px -10px rgba(0,0,0,.2)}

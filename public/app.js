@@ -99,6 +99,8 @@ function canMake(p){ if(!p.recipe.length) return 0; return Math.min(...p.recipe.
 function cost(p){return p.recipe.reduce((s,r)=>{const m=mat(r.m);return s+(m?m.price*r.q:0)},0)}
 function low(m){return m.min>0 && m.stock<=m.min}
 function img(src, emoji, cls=''){return src?`<img src="${esc(src)}" alt="" loading="lazy">`:`<div class="ph ${cls}"><span>${emoji||'✿'}</span></div>`}
+// Ảnh đại diện shop ở màn đăng nhập: giống hệt trang chủ (ảnh đã tải lên, hoặc chữ cái đầu của tên shop)
+function brandAvatar(b){return `<div class="avatar av-big auth-av">${b.avatar?`<img src="${esc(b.avatar)}" alt="Ảnh đại diện ${esc(b.name)}">`:esc((b.name||'?').trim()[0]||'?')}</div>`}
 function avatarHTML(cls){const p=S.profile;return `<div class="avatar ${cls}">${p.avatar?`<img src="${esc(p.avatar)}" alt="">`:esc((p.name||'?').trim()[0]||'?')}</div>`}
 /* Thành viên nhóm: avatar tròn chữ cái đầu, màu pastel cố định theo thứ tự tham gia */
 // avatar thành viên xoay vòng theo màu của theme đang dùng
@@ -825,11 +827,11 @@ async function logout(){await api('POST','/api/auth/logout').catch(()=>{});S=nul
 
 /* ---- màn đăng nhập / tạo nhóm lần đầu ---- */
 let AUTH=null;
-function authShell(inner){
+function authShell(inner, firstTime=false){
   applyTheme(AUTH.brand.theme);
   $('#app').innerHTML=`<div class="scroll" style="padding-bottom:30px"><div class="cover" style="height:170px">${coverPattern()}
     ${activeFestival()?`<span class="fest-badge">✦ ${activeFestival().greet||activeFestival().name}</span>`:''}</div>
-    <div class="auth"><div class="auth-logo"><img src="/icon.svg" alt=""></div><div class="brand-name" style="margin-top:6px">${esc(AUTH.brand.name)}</div>${inner}</div></div>`;
+    <div class="auth">${firstTime?'<div class="auth-logo"><img src="/icon.svg" alt="Logo Crevia"></div>':brandAvatar(AUTH.brand)}<div class="brand-name" style="margin-top:6px">${esc(AUTH.brand.name)}</div>${inner}</div></div>`;
 }
 function renderSetup(){
   authShell(`<div class="lead" style="margin:6px 0 18px">Chào mừng! Tạo tài khoản <b>chủ xưởng</b> để bắt đầu. Sau đó bạn có thể thêm các thành viên khác.</div>
@@ -839,7 +841,7 @@ function renderSetup(){
     <div class="f2"><div class="f"><label>Mã PIN (≥ 4 ký tự)</label><input class="in pin-in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" maxlength="32" required></div>
     <div class="f"><label>Nhập lại PIN</label><input class="in pin-in" name="pin2" type="password" inputmode="numeric" autocomplete="new-password" required></div></div>
     <button class="primary">${ic.check(18)} Tạo nhóm</button>
-  </form>`);
+  </form>`, true);
 }
 async function doSetup(e){e.preventDefault();const form=e.target,fd=new FormData(form);
   if(fd.get('pin')!==fd.get('pin2')){toast('Hai lần nhập PIN không khớp');return}

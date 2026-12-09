@@ -31,7 +31,7 @@ async function createApp(opts = {}) {
     /* ---- đăng nhập ---- */
     ['GET', '/api/auth/status', async (p, b, ctx) => {
       const [prof, setup, members] = await Promise.all([store.profile(), auth.needsSetup(), auth.members()]);
-      return { setup, user: ctx.user, members, brand: { name: prof.name, theme: prof.theme, festival: prof.festival } };
+      return { setup, user: ctx.user, members, brand: { name: prof.name, theme: prof.theme, festival: prof.festival, avatar: prof.avatar || null } };
     }, PUBLIC_ROUTE],
     ['POST', '/api/auth/setup', async (p, b, ctx) => { const r = await auth.setup(b); setSession(ctx, r.token); return { user: r.user }; }, PUBLIC_ROUTE],
     ['POST', '/api/auth/login', async (p, b, ctx) => { const r = await auth.login(b, ctx.ip); setSession(ctx, r.token); return { user: r.user }; }, PUBLIC_ROUTE],
@@ -136,8 +136,9 @@ async function createApp(opts = {}) {
       // Ảnh đã tải lên (hóa đơn, nguyên liệu…): chỉ thành viên đã đăng nhập mới xem được
       if (isUpload) {
         if (req.method !== 'GET') throw new HttpError(405, 'Thao tác không được hỗ trợ');
-        if (!ctx.user) throw new HttpError(401, 'Cần đăng nhập');
         const name = p.split('/').pop();
+        // Riêng ảnh đại diện hiện tại của shop được xem khi chưa đăng nhập (hiện ở màn đăng nhập); ảnh khác vẫn cần đăng nhập
+        if (!ctx.user && images.nameOf((await store.profile()).avatar || '') !== name) throw new HttpError(401, 'Cần đăng nhập');
         const file = images.SAFE_NAME.test(name) ? await images.get(name) : null;
         if (!file) return send(res, 404, 'Không tìm thấy ảnh', 'text/plain; charset=utf-8'), true;
         return send(res, 200, file.body, file.type, { 'Cache-Control': 'private, max-age=31536000, immutable' }), true;
