@@ -1,4 +1,4 @@
-/* Kho Nhà Làm — giao diện (vanilla JS, không build). Dữ liệu lấy từ API của server.js. */
+/* CREVIA (Kho Nhà Làm) — giao diện (vanilla JS, không build). Dữ liệu lấy từ API của server.js. */
 
 /* =========================================================
    1. BẢNG MÀU
@@ -39,7 +39,8 @@ const FESTIVALS = [
    ink:XMAS.ribbon, p1:XMAS.garland, on1:XMAS.marshmallow, p2:XMAS.cookie, p3:XMAS.cookie, p4:XMAS.marshmallow,
    base:{bg:XMAS.marshmallow, text:XMAS.cacao, sub:XMAS.cacao, muted:XMAS.cacao, line:XMAS.cookie, field:XMAS.cookie}},
 ];
-const BASE = {bg:WHITE, text:TEXT, sub:'#555555', muted:'#8E8E93', line:'#ECECEF', field:'#F4F4F6'};
+// muted #6B6B70: chữ phụ trên nền trắng đạt 5,3:1 (#8E8E93 cũ chỉ 3,3:1)
+const BASE = {bg:WHITE, text:TEXT, sub:'#555555', muted:'#6B6B70', line:'#ECECEF', field:'#F4F4F6'};
 // Chốt chặn: vai trò nào dùng mã ngoài bảng màu gốc thì báo ngay trong console
 [...PALETTES,...FESTIVALS].forEach(P=>{const ok=[...(P.base?[]:[TEXT,WHITE]),...P.colors].map(c=>c.toUpperCase());
   Object.entries({ink:P.ink,p1:P.p1,on1:P.on1,p2:P.p2,p3:P.p3,p4:P.p4,...(P.base||{})}).forEach(([k,v])=>{
@@ -57,7 +58,7 @@ const DAY = 864e5;
    2. TRẠNG THÁI + API
    ========================================================= */
 let S = null; // dữ liệu từ server
-const U = {view:'home', homeTab:'feed', filter:'all', q:'', page:null, sheet:null, batch:1, back:null, anim:false, pl:{days:1, hours:4, goal:'balance'}};
+const U = {view:'home', homeTab:'feed', filter:'all', store:null, q:'', page:null, sheet:null, batch:1, back:null, anim:false, pl:{days:1, hours:4, goal:'balance'}};
 
 async function api(method, url, body){
   const r = await fetch(url, method==='GET' ? {} : {method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{})});
@@ -84,6 +85,8 @@ async function submitting(form, fn){
    ========================================================= */
 const $ = s => document.querySelector(s);
 const money = n => Math.round(n).toLocaleString('vi-VN') + 'đ';
+// Số tiền gọn cho thẻ nhỏ: 1,24 tr · 350k
+const moneyShort = n => n>=1e6 ? (n/1e6).toLocaleString('vi-VN',{maximumFractionDigits:2})+' tr' : n>=1e3 ? Math.round(n/1e3)+'k' : money(n);
 const num = n => (Math.round(n*100)/100).toLocaleString('vi-VN');
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mat = id => S.materials.find(x=>x.id===id);
@@ -145,7 +148,33 @@ const ic = {
   image:s=>I('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',s),
   alert:s=>I('<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',s),
   download:s=>I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',s),
+  list:s=>I('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',s,2),
+  grid:s=>I('<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',s),
 };
+
+/* CREVIA — logo "Tầng lớp": vòng tròn khuyết thành chữ C, 4 lớp gợn sóng.
+   Trong app mỗi lớp lấy biến màu của theme (đáy = ink, rồi p1, p2, trên cùng p3), nên đổi bảng màu là logo đổi theo.
+   Dưới 32 px dùng bản rút gọn 2 lớp. label: có thì đọc được bằng trình đọc màn hình, không thì là hình trang trí. */
+let MARK_N = 0;
+function crevMark(size=48, label=''){
+  const id = 'cm'+(++MARK_N), a = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"';
+  const small = size < 32, hole = small ? '<circle cx="101" cy="50" r="23" fill="#000"/>' : '<circle cx="101" cy="52" r="20" fill="#000"/>';
+  const layers = small
+    ? `<rect width="120" height="120" style="fill:var(--p1)"/><path d="M0 64C34 46 74 84 120 54V120H0Z" style="fill:var(--ink)"/>`
+    : `<rect class="ly ly1" width="120" height="120" style="fill:var(--p3)"/>
+       <path class="ly ly2" d="M0 44C30 24 62 66 120 34V120H0Z" style="fill:var(--p1)"/>
+       <path class="ly ly3" d="M0 66C32 46 70 90 120 56V120H0Z" style="fill:var(--p2)"/>
+       <path class="ly ly4" d="M0 86C34 68 74 104 120 76V120H0Z" style="fill:var(--ink)"/>`;
+  return `<svg class="crev-mark" width="${size}" height="${size}" viewBox="9 12 96 96" ${a}><defs>
+    <clipPath id="${id}c"><circle cx="57" cy="60" r="46"/></clipPath>
+    <mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120"><rect width="120" height="120" fill="#fff"/>${hole}</mask></defs>
+    <g mask="url(#${id}m)"><g clip-path="url(#${id}c)">${layers}</g></g></svg>`;
+}
+// Wordmark "crevia" — nét vẽ từ Be Vietnam Pro Bold, không phụ thuộc font
+const WORDMARK_D='M327 10Q257 10 205.0 -13.5Q153 -37 119.0 -76.0Q85 -115 68.0 -164.5Q51 -214 51 -265Q51 -316 68.0 -365.0Q85 -414 119.0 -453.5Q153 -493 205.0 -516.5Q257 -540 327 -540Q398 -540 444.0 -519.5Q490 -499 517.5 -468.5Q545 -438 558.0 -407.5Q571 -377 574.5 -356.5Q578 -336 578 -336H436Q436 -336 432.5 -348.5Q429 -361 418.5 -377.5Q408 -394 387.0 -406.5Q366 -419 331 -419Q288 -419 259.5 -397.5Q231 -376 217.0 -341.0Q203 -306 203 -265Q203 -224 217.0 -189.0Q231 -154 259.5 -132.5Q288 -111 331 -111Q366 -111 387.0 -123.5Q408 -136 418.5 -152.5Q429 -169 432.5 -181.5Q436 -194 436 -194H578Q578 -194 574.5 -173.5Q571 -153 558.0 -122.5Q545 -92 517.5 -61.5Q490 -31 444.0 -10.5Q398 10 327 10Z M652.0 0V-530H803.0V-453H808.0Q817.0 -474 833.0 -494.0Q849.0 -514 877.0 -527.0Q905.0 -540 949.0 -540Q971.0 -540 984.0 -537.5Q997.0 -535 997.0 -535V-385Q997.0 -385 982.5 -388.0Q968.0 -391 945.0 -391Q874.0 -391 839.0 -352.5Q804.0 -314 804.0 -227V0Z M1310.0 10Q1240.0 10 1189.0 -13.5Q1138.0 -37 1105.0 -76.5Q1072.0 -116 1055.5 -165.0Q1039.0 -214 1039.0 -266Q1039.0 -316 1054.5 -364.5Q1070.0 -413 1102.5 -453.0Q1135.0 -493 1185.5 -516.5Q1236.0 -540 1305.0 -540Q1378.0 -540 1434.5 -508.0Q1491.0 -476 1523.0 -413.5Q1555.0 -351 1555.0 -262V-225H1192.0Q1195.0 -177 1225.5 -142.0Q1256.0 -107 1310.0 -107Q1341.0 -107 1360.5 -116.5Q1380.0 -126 1391.0 -138.5Q1402.0 -151 1406.0 -161.0Q1410.0 -171 1410.0 -171H1550.0Q1550.0 -171 1545.5 -152.5Q1541.0 -134 1527.0 -107.0Q1513.0 -80 1486.5 -53.0Q1460.0 -26 1417.0 -8.0Q1374.0 10 1310.0 10ZM1192.0 -317H1409.0Q1406.0 -372 1376.0 -399.0Q1346.0 -426 1302.0 -426Q1258.0 -426 1227.0 -397.5Q1196.0 -369 1192.0 -317Z M1788.0 0 1594.0 -530H1746.0L1870.0 -171L1989.0 -530H2142.0L1947.0 0Z M2278.0 -602Q2238.0 -602 2213.0 -627.5Q2188.0 -653 2188.0 -688Q2188.0 -725 2213.0 -750.5Q2238.0 -776 2278.0 -776Q2316.0 -776 2342.0 -750.5Q2368.0 -725 2368.0 -688Q2368.0 -653 2342.0 -627.5Q2316.0 -602 2278.0 -602ZM2202.0 0V-530H2354.0V0Z M2675.0 -540Q2726.0 -540 2759.0 -523.5Q2792.0 -507 2809.5 -488.0Q2827.0 -469 2831.0 -462H2839.0V-530H2991.0V0H2839.0V-68H2831.0Q2827.0 -61 2809.5 -42.0Q2792.0 -23 2759.0 -6.5Q2726.0 10 2675.0 10Q2616.0 10 2572.5 -13.5Q2529.0 -37 2500.0 -76.5Q2471.0 -116 2456.5 -165.0Q2442.0 -214 2442.0 -265Q2442.0 -316 2456.5 -365.0Q2471.0 -414 2500.0 -453.5Q2529.0 -493 2572.5 -516.5Q2616.0 -540 2675.0 -540ZM2719.0 -417Q2678.0 -417 2650.5 -394.5Q2623.0 -372 2609.5 -337.0Q2596.0 -302 2596.0 -265Q2596.0 -228 2609.5 -193.0Q2623.0 -158 2650.5 -135.5Q2678.0 -113 2719.0 -113Q2760.0 -113 2787.5 -135.5Q2815.0 -158 2828.5 -193.0Q2842.0 -228 2842.0 -265Q2842.0 -302 2828.5 -337.0Q2815.0 -372 2787.5 -394.5Q2760.0 -417 2719.0 -417Z';
+const crevWord = (h=14) => `<svg class="crev-word" viewBox="40 -786 2962 806" width="${Math.round(h*2962/806)}" height="${h}" role="img" aria-label="crevia"><path d="${WORDMARK_D}" fill="currentColor"/></svg>`;
+// Dòng chữ ký nhỏ "mark + crevia": CREVIA đứng sau, tên xưởng của người dùng vẫn là tiêu đề chính
+const crevSign = (extra='') => `<div class="crev-foot">${crevMark(18)}${crevWord(14)}${extra}</div>`;
 
 /* =========================================================
    4. THEME
@@ -231,25 +260,27 @@ function vHome(){
   const recent=S.receipts.filter(r=>Date.now()-r.date<30*DAY);
   const month=recent.reduce((s,r)=>s+r.total,0);
   const totalCan=S.products.reduce((s,x)=>s+canMake(x),0);
-  const stockVal=S.materials.reduce((s,m)=>s+m.stock*m.price,0);
-  const empty=!S.materials.length&&!S.products.length;
+  const empty=!S.materials.length&&!S.products.length, F=activeFestival();
+  // Phần đầu gọn (~120 px): vẫn có ảnh bìa + avatar của người dùng, chỉ 1 nút Tùy chỉnh. Việc cần làm hôm nay nằm ngay màn hình đầu.
   return `
-  <div class="cover">${p.cover?`<img src="${esc(p.cover)}" alt="">`:coverPattern()}
-    <button class="me-chip" onclick="go('theme')" aria-label="Tài khoản của bạn">${memberAv(S.me)} ${esc(S.me.name)}</button>
-    <button class="cv-btn" onclick="go('theme')">${ic.edit(14)} Tùy chỉnh</button>
-    ${activeFestival()?`<span class="fest-badge">✦ ${activeFestival().greet||activeFestival().name}</span>`:''}</div>
-  <div class="profile">
-    <div class="av-wrap">${avatarHTML('av-big')}</div>
-    <div class="brand-name">${esc(p.name)}</div>
-    <div class="handle">${esc(p.handle)} <span class="tag">handmade</span></div>
-    ${p.bio?`<div class="bio">${esc(p.bio)}</div>`:''}
-    <div class="stats"><span><b>${S.materials.length}</b> nguyên liệu</span>·<span><b>${S.products.length}</b> thành phẩm</span>·<span><b>${S.stores.length}</b> nơi mua</span></div>
-    <div class="row-btns"><button class="btn-out" onclick="go('theme')">Chỉnh sửa trang</button><button class="btn-out" onclick="openImport()">Import dữ liệu</button></div>
+  <div class="cover cover-s">${p.cover?`<img src="${esc(p.cover)}" alt="">`:coverPattern()}
+    ${F?`<span class="fest-badge">✦ ${F.greet||F.name}</span>`:''}</div>
+  <div class="head">
+    ${avatarHTML('av-mid')}
+    <div class="hd-txt"><div class="brand-name">${esc(p.name)}</div>
+      <div class="hd-sub">${esc(p.handle)} · ${S.materials.length} nguyên liệu · ${S.products.length} thành phẩm</div></div>
+    <button class="round-btn" onclick="go('theme')" aria-label="Tùy chỉnh trang">${ic.edit(20)}</button>
   </div>
-  ${empty?onboarding():`<div class="sum">
-    <div class="sum-card" onclick="U.filter='low';go('stock')"><div class="k">Sắp hết</div><div class="v">${lowN} loại</div><div class="s">cần mua thêm</div></div>
-    <div class="sum-card" onclick="U.homeTab='receipts';render()"><div class="k">Chi 30 ngày</div><div class="v">${money(month)}</div><div class="s">${recent.length} hóa đơn</div></div>
-    <div class="sum-card" onclick="openPlanner()"><div class="k">Có thể làm</div><div class="v">${totalCan} sp</div><div class="s">tồn kho ≈ ${money(stockVal)}</div></div>
+  ${empty?onboarding():`<div class="sec-t">Hôm nay</div>
+  <div class="today">
+    <button class="tcard t-low" onclick="U.filter='low';U.store=null;go('stock')">${ic.alert(20)}<b>${lowN} loại</b><span>${lowN?'sắp hết, cần mua':'không món nào sắp hết'}</span></button>
+    <button class="tcard t-can" onclick="openPlanner()">${ic.gift(20)}<b>${totalCan} sp</b><span>làm được từ kho</span></button>
+    <button class="tcard t-spend" onclick="U.homeTab='receipts';render()">${ic.receipt(20)}<b>${moneyShort(month)}</b><span>chi 30 ngày · ${recent.length} hóa đơn</span></button>
+  </div>
+  <div class="quick">
+    <button class="q-main" onclick="openReceiptForm()">+ Hóa đơn</button>
+    <button onclick="openMaterialForm()">+ Nguyên liệu</button>
+    <button onclick="openProductForm()">+ Thành phẩm</button>
   </div>`}
   ${planCard()}
   <div class="tabs">
@@ -312,27 +343,63 @@ function storeList(){
 /* =========================================================
    7. KHO NGUYÊN LIỆU
    ========================================================= */
-function vStock(){
+/* Bộ lọc: U.filter = 'all' | 'low', U.store = id nơi mua hoặc null (gộp vào 1 chip "Nơi mua ▾").
+   Kiểu xem (danh sách / lưới ảnh) nhớ trên máy. */
+const stockView = () => { try{ return localStorage.getItem('stockView')==='grid'?'grid':'list' }catch(e){ return 'list' } };
+function setStockView(v){ try{ localStorage.setItem('stockView',v) }catch(e){} render() }
+function stockFiltered(){
   let list=S.materials.filter(m=>(!U.q||m.name.toLowerCase().includes(U.q.toLowerCase())));
   if(U.filter==='low') list=list.filter(low);
-  else if(U.filter!=='all') list=list.filter(m=>m.store===U.filter);
-  const chips=[['all','Tất cả'],['low','⚠︎ Sắp hết'],...S.stores.map(s=>[s.id,s.name])];
-  return topbar('Kho nguyên liệu',`<button class="icon-btn" onclick="openMaterialForm()" aria-label="Thêm nguyên liệu">${ic.plus(22)}</button>`)+
-  `<div class="search">${ic.search(18)}<input id="q" placeholder="Tìm nguyên liệu…" value="${esc(U.q)}" oninput="U.q=this.value;$('#stockList').innerHTML=stockRows()"></div>
-  <div class="chips">${chips.map(([k,l])=>`<button class="chip ${U.filter===k?'on':''}" onclick="U.filter='${k}';render()">${esc(l)}</button>`).join('')}</div>
+  if(U.store) list=list.filter(m=>m.store===U.store);
+  return list;
+}
+function vStock(){
+  if(U.store&&!store(U.store)) U.store=null;
+  const lowN=S.materials.filter(low).length, val=S.materials.reduce((s,m)=>s+m.stock*m.price,0), st=U.store&&store(U.store), grid=stockView()==='grid';
+  return `<div class="topbar kho-top"><div class="kt"><h1>Kho nguyên liệu</h1>
+      <div class="kt-sub">${S.materials.length} loại${lowN?` · <b>${lowN} sắp hết</b>`:''}${val?` · tồn ≈ ${moneyShort(val)}`:''}</div></div>
+    <div class="vtog" role="group" aria-label="Kiểu hiển thị">
+      <button class="${grid?'':'on'}" onclick="setStockView('list')" aria-label="Danh sách" aria-pressed="${!grid}">${ic.list(18)}</button>
+      <button class="${grid?'on':''}" onclick="setStockView('grid')" aria-label="Lưới ảnh" aria-pressed="${grid}">${ic.grid(18)}</button></div>
+    <button class="add-btn" onclick="openMaterialForm()" aria-label="Thêm nguyên liệu">${ic.plus(22)}</button></div>
+  <div class="search">${ic.search(18)}<input id="q" placeholder="Tìm nguyên liệu…" aria-label="Tìm nguyên liệu" value="${esc(U.q)}" oninput="U.q=this.value;$('#stockList').innerHTML=stockRows()"></div>
+  <div class="chips">
+    <button class="chip ${U.filter==='all'&&!U.store?'on':''}" onclick="U.filter='all';U.store=null;render()">Tất cả</button>
+    ${lowN||U.filter==='low'?`<button class="chip warn-chip ${U.filter==='low'?'on':''}" onclick="U.filter=U.filter==='low'?'all':'low';render()" aria-pressed="${U.filter==='low'}">Sắp hết · ${lowN}</button>`:''}
+    ${S.stores.length?`<button class="chip ${st?'on':''}" onclick="openStoreFilter()">${st?esc(st.name):'Nơi mua'} ▾</button>`:''}
+  </div>
   <div id="stockList">${stockRows()}</div>`;
 }
 function stockRows(){
-  let list=S.materials.filter(m=>(!U.q||m.name.toLowerCase().includes(U.q.toLowerCase())));
-  if(U.filter==='low') list=list.filter(low); else if(U.filter!=='all') list=list.filter(m=>m.store===U.filter);
   if(!S.materials.length) return `<div class="empty">Kho đang trống.<br><br><button class="ghost" style="width:auto;padding:10px 18px" onclick="openMaterialForm()">+ Thêm nguyên liệu</button></div>`;
-  return list.length?list.map(m=>{const pct=Math.min(100,m.stock/Math.max(m.min*3,1)*100), st=store(m.store);
-    return `<button class="item" onclick="openMaterial('${m.id}')"><div class="thumb">${img(m.photo,m.emoji,'sm')}</div>
-    <div class="mid"><div class="nm">${esc(m.name)}</div><div class="sub">${ic.store(13)} ${esc(st?.name||'—')} · ${money(m.price)}/${esc(m.unit)}</div>
-    <div class="bar ${low(m)?'low':''}"><i style="width:${pct}%"></i></div></div>
-    <div class="qty"><b>${num(m.stock)}</b><div>${esc(m.unit)}</div>${low(m)?'<div class="warn">sắp hết</div>':''}</div></button>`}).join('')
-  :`<div class="empty">Không có nguyên liệu phù hợp.</div>`;
+  const list=stockFiltered();
+  if(!list.length) return `<div class="empty">Không có nguyên liệu phù hợp.</div>`;
+  if(stockView()==='grid') return `<div class="mgrid">${list.map(matCard).join('')}</div>`;
+  // Món sắp hết được ghim lên đầu, kèm nút "+ Mua" mở thẳng form hóa đơn
+  const lo=list.filter(low), ok=list.filter(m=>!low(m));
+  return (lo.length?`<div class="grp low">Cần mua thêm</div>${lo.map(matRow).join('')}`:'')+
+    (ok.length?`${lo.length?'<div class="grp">Còn đủ</div>':''}${ok.map(matRow).join('')}`:'');
 }
+const stockPct = m => Math.max(6,Math.min(100,m.stock/Math.max(m.min*3,1)*100));
+// Sắp hết báo bằng 3 tín hiệu (icon, chữ "Còn x / mức y", thanh có sọc) nên đúng với mọi bảng màu
+function matRow(m){
+  const st=store(m.store), lo=low(m);
+  return `<div class="item mat"><button class="mat-main" onclick="openMaterial('${m.id}')"><div class="thumb">${img(m.photo,m.emoji,'sm')}</div>
+    <div class="mid"><div class="nm">${esc(m.name)}</div>
+      ${lo?`<div class="low-badge">${ic.alert(12)} Còn ${num(m.stock)} / mức ${num(m.min)} ${esc(m.unit)}</div>`
+          :`<div class="sub">${ic.store(13)} ${esc(st?.name||'—')} · ${money(m.price)}/${esc(m.unit)}</div>`}
+      <div class="bar ${lo?'low':''}"><i style="width:${stockPct(m)}%"></i></div></div>
+    ${lo?'':`<div class="qty"><b>${num(m.stock)}</b><div>${esc(m.unit)}</div></div>`}</button>
+    ${lo?`<button class="buy-btn" onclick="openReceiptForm('${m.id}')" aria-label="Mua thêm ${esc(m.name)}">+ Mua</button>`:''}</div>`;
+}
+function matCard(m){
+  return `<button class="mcard" onclick="openMaterial('${m.id}')"><div class="mimg">${img(m.photo,m.emoji)}${low(m)?'<span class="low-tag">Sắp hết</span>':''}</div>
+    <div class="nm">${esc(m.name)}</div><div class="st"><b>${num(m.stock)}</b> ${esc(m.unit)}</div></button>`;
+}
+function openStoreFilter(){sheet(()=>`<h2>Lọc theo nơi mua</h2><div class="lead">Chỉ hiện nguyên liệu mua ở một nơi.</div>
+  ${[[null,'Tất cả nơi mua',S.materials.length],...S.stores.map(s=>[s.id,s.name,S.materials.filter(m=>m.store===s.id).length])]
+    .map(([id,n,c])=>`<button class="opt" onclick="U.store=${id?`'${id}'`:'null'};closeSheet()" aria-pressed="${(U.store||null)===id}"><span class="oi">${ic.store(22)}</span>
+      <span style="flex:1;min-width:0"><b>${esc(n)}</b><small>${c} nguyên liệu</small></span>${(U.store||null)===id?`<span style="color:var(--ink)">${ic.check(20)}</span>`:''}</button>`).join('')}`)}
 
 /* =========================================================
    8. THÀNH PHẨM
@@ -432,7 +499,8 @@ function vTheme(){
   <div style="padding:8px 16px 30px">
     <a class="ghost" style="display:flex;justify-content:center;gap:8px;text-decoration:none" href="/api/export" download>${ic.download(18)} Xuất bản sao lưu (JSON)</a>
     ${empty?`<button class="ghost" onclick="loadSample()">Nạp dữ liệu mẫu để xem thử</button>`:''}
-  </div>`;
+  </div>
+  ${crevSign('<span>· Create your own way</span>')}`;
 }
 function setTheme(text,pattern){
   const t={...S.profile.theme}; if(text!==null)t.text=text; if(pattern!==null)t.pattern=pattern;
@@ -542,18 +610,20 @@ function delProduct(id){if(!confirm('Xóa thành phẩm này? Lịch sử làm m
   act(()=>api('DELETE',`/api/products/${id}`),'Đã xóa thành phẩm').then(ok=>{if(ok){U.sheet=null;U.page=null;render()}})}
 
 /* --- hóa đơn --- */
-function itemRow(){const m0=S.materials[0];return `<div class="f3 rr"><div><select class="in" name="im" onchange="this.closest('.rr').querySelector('[name=ip]').value=mat(this.value).price;calcTotal()">${S.materials.map(m=>`<option value="${m.id}">${m.emoji} ${esc(m.name)} (${esc(m.unit)})</option>`).join('')}</select></div>
+function itemRow(mid){const m0=(mid&&mat(mid))||S.materials[0];return `<div class="f3 rr"><div><select class="in" name="im" onchange="this.closest('.rr').querySelector('[name=ip]').value=mat(this.value).price;calcTotal()">${S.materials.map(m=>`<option value="${m.id}" ${m===m0?'selected':''}>${m.emoji} ${esc(m.name)} (${esc(m.unit)})</option>`).join('')}</select></div>
   <div><input class="in" name="iq" type="number" min="0" step="any" placeholder="SL" oninput="calcTotal()" required></div><div><input class="in" name="ip" type="number" min="0" step="any" placeholder="Đơn giá" value="${m0?.price??''}" oninput="calcTotal()"></div>
   <button type="button" class="x" onclick="this.parentElement.remove();calcTotal()" aria-label="Bỏ">${ic.x(14)}</button></div>`}
 function calcTotal(){let t=0;document.querySelectorAll('.rr').forEach(r=>{t+=(+r.querySelector('[name=iq]').value||0)*(+r.querySelector('[name=ip]').value||0)});$('#tot').textContent=money(t)}
-function openReceiptForm(){
+// mid: mở từ nút "+ Mua" của một nguyên liệu → chọn sẵn nguyên liệu đó và nơi mua quen
+function openReceiptForm(mid){
+  const pre=typeof mid==='string'?mat(mid):null;
   sheet(()=>`<h2>Thêm hóa đơn mua</h2><div class="lead">Lưu ảnh hóa đơn + nơi mua. Số lượng sẽ tự cộng vào kho và cập nhật giá mới.</div>
   <form onsubmit="saveReceipt(event)">
     <div class="f">${uploader('Ảnh hóa đơn','Chụp mới hoặc chọn ảnh đã có trong máy',null,'🧾',true)}</div>
-    <div class="f"><label>Nơi mua</label>${storeSelect()}</div>
+    <div class="f"><label>Nơi mua</label>${storeSelect(pre?.store)}</div>
     <div class="f"><label>Ngày mua</label><input class="in" type="date" name="date" value="${new Date().toLocaleDateString('sv-SE')}"></div>
     <label style="font-size:12.5px;font-weight:600;color:var(--muted)">Mặt hàng</label>
-    ${S.materials.length?`<div id="rows">${itemRow()}</div>
+    ${S.materials.length?`<div id="rows">${itemRow(pre?.id)}</div>
     <button type="button" class="link-btn" onclick="document.getElementById('rows').insertAdjacentHTML('beforeend',itemRow())">${ic.plus(16)} Thêm mặt hàng</button>`:needMaterials}
     <div class="f" style="margin-top:6px"><label>Ghi chú</label><input class="in" name="note" maxlength="500" placeholder="VD: mua đợt sale 12.12"></div>
     <div style="display:flex;justify-content:space-between;font-size:17px;margin-top:10px"><b>Tổng</b><b id="tot" style="color:var(--ink)">0đ</b></div>
@@ -784,7 +854,8 @@ function authShell(inner){
   applyTheme(AUTH.brand.theme);
   $('#app').innerHTML=`<div class="scroll" style="padding-bottom:30px"><div class="cover" style="height:170px">${coverPattern()}
     ${activeFestival()?`<span class="fest-badge">✦ ${activeFestival().greet||activeFestival().name}</span>`:''}</div>
-    <div class="auth"><div class="auth-logo"><img src="/icon.svg" alt=""></div><div class="brand-name" style="margin-top:6px">${esc(AUTH.brand.name)}</div>${inner}</div></div>`;
+    <div class="auth"><div class="auth-logo">${crevMark(56,'CREVIA')}</div><div class="brand-name" style="margin-top:6px">${esc(AUTH.brand.name)}</div>${inner}</div>
+    ${crevSign()}</div>`;
 }
 function renderSetup(){
   authShell(`<div class="lead" style="margin:6px 0 18px">Chào mừng! Tạo tài khoản <b>chủ xưởng</b> để bắt đầu. Sau đó bạn có thể thêm các thành viên khác.</div>

@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#FBE3E6"/>
-  <circle cx="256" cy="230" r="120" fill="#F4C6CD"/>
-  <path d="M176 230c0-44 36-80 80-80s80 36 80 80-36 80-80 80" fill="none" stroke="#A85B67" stroke-width="22" stroke-linecap="round"/>
-  <path d="M196 236c20-6 44-6 64 6M212 196c26 2 50 16 64 40" fill="none" stroke="#A85B67" stroke-width="14" stroke-linecap="round"/>
-  <path d="M256 310 C 300 340, 340 370, 360 400" fill="none" stroke="#E29AA5" stroke-width="16" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#FAF9F6"/><svg x="96" y="96" width="320" height="320" viewBox="9 12 96 96"><defs><clipPath id="c"><circle cx="57" cy="60" r="46"/></clipPath><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120"><rect width="120" height="120" fill="#fff"/><circle cx="101" cy="52" r="20" fill="#000"/></mask></defs><g mask="url(#m)"><g clip-path="url(#c)"><rect width="120" height="120" fill="#E7E1F4"/><path d="M0 44C30 24 62 66 120 34V120H0Z" fill="#A8C9E8"/><path d="M0 66C32 46 70 90 120 56V120H0Z" fill="#B8ACDB"/><path d="M0 86C34 68 74 104 120 76V120H0Z" fill="#30364B"/></g></g></svg></svg>
