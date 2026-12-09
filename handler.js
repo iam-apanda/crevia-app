@@ -1,4 +1,6 @@
 // Xử lý mọi request /api/* (và ảnh). Dùng chung cho server chạy trên máy (server.js) và Vercel (api/index.js).
+const os = require('os');
+const QRCode = require('qrcode');
 const { openSql } = require('./lib/sql');
 const { openImages } = require('./lib/images');
 const { openStore, migrate, HttpError } = require('./db');
@@ -29,10 +31,18 @@ async function createApp(opts = {}) {
     /* ---- đăng nhập ---- */
     ['GET', '/api/auth/status', async (p, b, ctx) => {
       const [prof, setup, members] = await Promise.all([store.profile(), auth.needsSetup(), auth.members()]);
-      return { setup, user: ctx.user, members, brand: { name: prof.name, theme: prof.theme, festival: prof.festival } };
+      return { setup, user: ctx.user, members, brand: { name: prof.name, theme: prof.theme, festival: prof.festival, avatar: prof.avatar || null } };
     }, PUBLIC_ROUTE],
     ['POST', '/api/auth/setup', async (p, b, ctx) => { const r = await auth.setup(b); setSession(ctx, r.token); return { user: r.user }; }, PUBLIC_ROUTE],
     ['POST', '/api/auth/login', async (p, b, ctx) => { const r = await auth.login(b, ctx.ip); setSession(ctx, r.token); return { user: r.user }; }, PUBLIC_ROUTE],
+    // Mã QR đăng nhập trên điện thoại (giống app du lịch): mã nằm sau dấu # nên không bị ghi vào log máy chủ
+    ['POST', '/api/auth/qr', async (p, b, ctx) => {
+      const { token, expiresIn } = await auth.createQr(ctx.user);
+      const url = `${phoneOrigin(ctx)}/#qr=${token}`;
+      const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1C1C1E', light: '#FFFFFF' } });
+      return { url, svg, expiresIn, host: new URL(url).host };
+    }],
+    ['POST', '/api/auth/qr/redeem', async (p, b, ctx) => { const r = await auth.redeemQr(b); setSession(ctx, r.token); return { user: r.user }; }, PUBLIC_ROUTE],
     ['POST', '/api/auth/logout', async (p, b, ctx) => { await auth.logout(ctx.token); clearSession(ctx); }, PUBLIC_ROUTE],
     ['PUT', '/api/auth/pin', (p, b, ctx) => auth.changeOwnPin(ctx.user, b, ctx.token)],
 
@@ -97,6 +107,16 @@ async function createApp(opts = {}) {
     req.on('error', reject);
   });
 
+  // Địa chỉ điện thoại mở được: bản Vercel dùng tên miền chính (link riêng từng bản triển khai bị Vercel khóa);
+  // chạy trên máy mà đang mở bằng localhost thì đổi sang IP trong mạng Wi-Fi để điện thoại vào được
+  const lanIp = () => Object.values(os.networkInterfaces()).flat().find(n => n && n.family === 'IPv4' && !n.internal)?.address;
+  const phoneOrigin = ctx => {
+    if (process.env.VERCEL_ENV === 'production' && process.env.VERCEL_PROJECT_PRODUCTION_URL) return 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    const u = new URL((ctx.https ? 'https://' : 'http://') + (ctx.host || 'localhost'));
+    if (!process.env.VERCEL && /^(localhost|127.0.0.1|[::1])$/.test(u.hostname) && lanIp()) u.hostname = lanIp();
+    return u.origin;
+  };
+
   const cookieToken = req => /(?:^|;\s*)knl_sid=([^;]+)/.exec(req.headers.cookie || '')?.[1] || null;
   // Trên Vercel IP thật nằm ở x-forwarded-for (Vercel tự ghi đè, không giả mạo được); chạy trên máy thì lấy từ socket
   const clientIp = req => (process.env.VERCEL && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket?.remoteAddress || '';
@@ -109,14 +129,16 @@ async function createApp(opts = {}) {
     if (!p.startsWith('/api/') && !isUpload) return false;
     const token = cookieToken(req);
     const ctx = { token, user: null, ip: clientIp(req), headers: {},
-      https: req.headers['x-forwarded-proto'] === 'https' || !!req.socket?.encrypted };
+      https: req.headers['x-forwarded-proto'] === 'https' || !!req.socket?.encrypted,
+      host: (process.env.VERCEL && req.headers['x-forwarded-host']) || req.headers.host };
     try {
       ctx.user = await auth.session(token);
       // Ảnh đã tải lên (hóa đơn, nguyên liệu…): chỉ thành viên đã đăng nhập mới xem được
       if (isUpload) {
         if (req.method !== 'GET') throw new HttpError(405, 'Thao tác không được hỗ trợ');
-        if (!ctx.user) throw new HttpError(401, 'Cần đăng nhập');
         const name = p.split('/').pop();
+        // Riêng ảnh đại diện hiện tại của shop được xem khi chưa đăng nhập (hiện ở màn đăng nhập); ảnh khác vẫn cần đăng nhập
+        if (!ctx.user && images.nameOf((await store.profile()).avatar || '') !== name) throw new HttpError(401, 'Cần đăng nhập');
         const file = images.SAFE_NAME.test(name) ? await images.get(name) : null;
         if (!file) return send(res, 404, 'Không tìm thấy ảnh', 'text/plain; charset=utf-8'), true;
         return send(res, 200, file.body, file.type, { 'Cache-Control': 'private, max-age=31536000, immutable' }), true;

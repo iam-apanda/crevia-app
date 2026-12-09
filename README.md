@@ -8,12 +8,16 @@ Quản lý nguyên liệu, thành phẩm, hóa đơn và kế hoạch làm đồ
 
 ### Trên điện thoại
 
-1. **Mở app:** vào https://crevia-app.vercel.app bằng Safari (iPhone) hoặc Chrome (Android).
+1. **Mở app:** quét mã QR (bước 3), hoặc vào https://crevia-app.vercel.app bằng Safari (iPhone) hoặc Chrome (Android).
 2. **Thêm vào màn hình chính** để mở như app thật, toàn màn hình:
    - iPhone: nút **Chia sẻ** → **Thêm vào MH chính**.
    - Android: menu **⋮** → **Cài đặt ứng dụng** (hoặc **Thêm vào màn hình chính**).
    - Nếu đã thêm từ địa chỉ cũ, hãy xóa biểu tượng cũ rồi thêm lại.
-3. **Đăng nhập:** chọn tên của bạn, nhập mã PIN. App nhớ đăng nhập 30 ngày trên mỗi thiết bị.
+3. **Đăng nhập**, chọn một trong hai cách:
+   - **Quét mã QR (nhanh nhất):** trên máy tính đã đăng nhập, vào **Giao diện → Đăng nhập trên điện thoại**. Mở camera điện thoại, quét mã, bấm **Đăng nhập trên thiết bị này**. Mã dùng được 1 lần, hết hạn sau 5 phút. Không gửi mã cho người khác vì ai quét được sẽ vào bằng tài khoản của bạn.
+   - **Tên và PIN:** chọn tên của bạn, nhập mã PIN.
+
+   App nhớ đăng nhập 30 ngày trên mỗi thiết bị.
 4. **Thanh điều hướng dưới cùng:**
    - **Kho:** tồn kho từng nguyên liệu. Nút **＋** để thêm. Bấm vào một nguyên liệu để sửa, cộng/trừ nhanh, xem đã dùng ở thành phẩm nào.
    - **Thành phẩm:** khai báo nguyên liệu cần cho 1 sản phẩm và thời gian làm. Ghi **lô sản xuất** để app tự trừ kho.
@@ -171,7 +175,7 @@ Bảng tin ghi rõ ai đã thêm nguyên liệu, nhập hóa đơn hay làm hàn
 
 - **Mã PIN** được băm bằng scrypt, server không lưu PIN gốc.
 - **Phiên đăng nhập** lưu trong cookie mà JavaScript trên trang không đọc được.
-- **Ảnh hóa đơn và ảnh sản phẩm** chỉ người đã đăng nhập mới xem được.
+- **Ảnh hóa đơn, ảnh nguyên liệu, ảnh sản phẩm và ảnh bìa** chỉ người đã đăng nhập mới xem được. Riêng **ảnh đại diện shop** ai mở trang cũng thấy, vì nó hiện ở màn đăng nhập.
 - **Bản trên Vercel:** chạy HTTPS, cookie đăng nhập có thêm cờ `Secure`. Ai có đường dẫn cũng thấy được màn đăng nhập và danh sách tên thành viên, nên mã PIN là lớp bảo vệ duy nhất: tránh PIN dễ đoán như 123456 hay ngày sinh, và nên đổi những PIN cũ ngắn hơn 6 số.
 - **Bản chạy trên máy:** chạy HTTP trong mạng nhà, nên chỉ dùng ở mạng nhà hoặc xưởng. Ở mạng công cộng, hãy đặt `HOST=127.0.0.1`.
 
