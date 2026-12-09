@@ -436,11 +436,12 @@ function vTheme(){
   <div style="padding:12px 16px 0;font-size:13px;color:var(--muted);font-weight:600">Màu pattern</div>
   <div class="dots">${PALETTES.map((P,i)=>`<button class="pat-dot ${t.pattern===i?'on':''}" title="${P.name}" aria-label="Pattern ${P.name}" onclick="setTheme(null,${i})">${['p1','p2','p3'].map(k=>`<i style="background:${P[k]}"></i>`).join('')}</button>`).join('')}</div>
 
-  <div class="lbl">Dữ liệu<small>Dữ liệu nằm trong thư mục <b>data/</b> trên máy chạy server.</small></div>
+  <div class="lbl">Dữ liệu<small>Dữ liệu lưu trên máy chủ và dùng chung cho cả nhóm.</small></div>
   <div style="padding:8px 16px 30px">
     <a class="ghost" style="display:flex;justify-content:center;gap:8px;text-decoration:none" href="/api/export" download>${ic.download(18)} Xuất bản sao lưu (JSON)</a>
     ${empty?`<button class="ghost" onclick="loadSample()">Nạp dữ liệu mẫu để xem thử</button>`:''}
-  </div>`;
+  </div>
+  <div class="crev-foot">${crevMark(18,'small')}${crevWord(13)}<span>· Create your own way</span></div>`;
 }
 function setTheme(text,pattern){
   const t={...S.profile.theme}; if(text!==null)t.text=text; if(pattern!==null)t.pattern=pattern;
@@ -831,7 +832,7 @@ function authShell(inner, firstTime=false){
   applyTheme(AUTH.brand.theme);
   $('#app').innerHTML=`<div class="scroll" style="padding-bottom:30px"><div class="cover" style="height:170px">${coverPattern()}
     ${activeFestival()?`<span class="fest-badge">✦ ${activeFestival().greet||activeFestival().name}</span>`:''}</div>
-    <div class="auth">${firstTime?'<div class="auth-logo"><img src="/icon.svg" alt="Logo Crevia"></div>':brandAvatar(AUTH.brand)}<div class="brand-name" style="margin-top:6px">${esc(AUTH.brand.name)}</div>${inner}</div></div>`;
+    <div class="auth">${firstTime?`<div class="auth-logo">${crevMark(56)}</div>`:brandAvatar(AUTH.brand)}<div class="brand-name" style="margin-top:6px">${esc(AUTH.brand.name)}</div>${inner}${crevSign()}</div></div>`;
 }
 function renderSetup(){
   authShell(`<div class="lead" style="margin:6px 0 18px">Chào mừng! Tạo tài khoản <b>chủ xưởng</b> để bắt đầu. Sau đó bạn có thể thêm các thành viên khác.</div>

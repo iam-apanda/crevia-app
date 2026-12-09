@@ -300,7 +300,7 @@ a.ghost{color:var(--text)}
 
 /* ---------- đăng nhập nhóm ---------- */
 .auth{padding:0 22px;position:relative;margin-top:-44px}
-.auth-logo{width:84px;height:84px;border-radius:24px;overflow:hidden;border:4px solid var(--bg);box-shadow:0 8px 24px -10px rgba(0,0,0,.2)}
+.auth-logo{width:84px;height:84px;border-radius:24px;overflow:hidden;border:4px solid var(--bg);box-shadow:0 8px 24px -10px rgba(0,0,0,.2);background:var(--p4);display:grid;place-items:center}
 .auth .lead{color:var(--muted);font-size:14px}
 .who{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 8px}
 .who-btn{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:600;font-size:13.5px;padding:6px;border-radius:18px}
@@ -363,3 +363,12 @@ html.fest-xmas body{background:var(--p1)}
 .qr-note + .primary,.qr-note + .ghost{margin-top:14px}
 /* Ảnh đại diện shop ở màn đăng nhập: cùng cỡ với khung logo, tròn như ở trang chủ */
 .auth-av{box-shadow:0 8px 24px -10px rgba(0,0,0,.2)}
+
+/* Logo CREVIA (public/brand.js): màn chờ tải, chân màn đăng nhập, cuối trang Giao diện */
+.crev-mark,.crev-word{display:block;flex:none}
+.boot{margin:auto;display:grid;place-items:center}
+.mk-l{opacity:0;animation:mk-in .36s ease-out forwards}
+@keyframes mk-in{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.mk-l{animation:none;opacity:1}}
+.crev-sign{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);margin-top:34px}
+.crev-foot{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--muted);font-size:12.5px;padding:0 16px 34px}
