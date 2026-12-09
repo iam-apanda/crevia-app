@@ -81,6 +81,25 @@ test('hoạt động ghi đúng người; lượt thích tính riêng từng ng�
   assert.equal(s.logs.find(l => l.id === log.id).liked, false);
 });
 
+test('mã QR đăng nhập trên điện thoại: phải đăng nhập mới tạo được, dùng 1 lần, mã mới thay mã cũ', async () => {
+  assert.equal((await guest('POST', '/api/auth/qr')).status, 401);
+  const tokenOf = r => new URL(r.body.url).hash.replace('#qr=', '');
+  const first = await owner('POST', '/api/auth/qr');
+  assert.equal(first.status, 200);
+  assert.match(first.body.svg, /^<svg/);
+  assert.equal(first.body.expiresIn, 300);
+  assert.match(first.body.url, /\/#qr=[\w-]{20,}$/);
+  const second = await owner('POST', '/api/auth/qr');               // tạo mã mới → mã cũ hết hiệu lực
+  const phone = client();
+  assert.equal((await phone('POST', '/api/auth/qr/redeem', { token: tokenOf(first) })).status, 410);
+  const ok = await phone('POST', '/api/auth/qr/redeem', { token: tokenOf(second) });
+  assert.equal(ok.status, 200);
+  assert.match(ok.setCookie, /HttpOnly/);
+  assert.equal((await phone('GET', '/api/state')).body.me.name, 'Mai');
+  assert.equal((await client()('POST', '/api/auth/qr/redeem', { token: tokenOf(second) })).status, 410); // đã dùng
+  assert.equal((await guest('POST', '/api/auth/qr/redeem', {})).status, 400);
+});
+
 test('đổi PIN: phải đúng PIN cũ, thiết bị khác bị đăng xuất', async () => {
   const linh2 = client();
   await linh2('POST', '/api/auth/login', { userId: linhId, pin: '1111' });

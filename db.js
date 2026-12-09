@@ -45,6 +45,10 @@ CREATE TABLE IF NOT EXISTS log_likes (
   log_id text NOT NULL REFERENCES logs(id) ON DELETE CASCADE,
   user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (log_id, user_id));
 CREATE TABLE IF NOT EXISTS login_fails (key text PRIMARY KEY, n integer NOT NULL, until double precision NOT NULL);
+-- Mã QR đăng nhập trên điện thoại: chỉ lưu băm của mã, dùng 1 lần, hết hạn sau vài phút (không nằm trong TABLES: không sao lưu/chuyển)
+CREATE TABLE IF NOT EXISTS qr_logins (
+  token_hash text PRIMARY KEY, user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires double precision NOT NULL);
+ALTER TABLE qr_logins ENABLE ROW LEVEL SECURITY;
 ` +
 // Supabase tự mở API REST cho mọi bảng trong schema public. Bật RLS mà không tạo policy nào → API đó không đọc/ghi được;
 // app vẫn dùng bình thường vì kết nối thẳng bằng tài khoản postgres (bỏ qua RLS).

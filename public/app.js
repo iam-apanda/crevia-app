@@ -141,6 +141,7 @@ const ic = {
   file:s=>I('<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',s),
   back:s=>I('<path d="m15 18-6-6 6-6"/>',s,2.2),
   x:s=>I('<path d="M18 6 6 18M6 6l12 12"/>',s,2),
+  phone:s=>I('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',s),
   arrow:s=>I('<path d="M5 12h14M13 6l6 6-6 6"/>',s,2),
   minus:s=>I('<path d="M5 12h14"/>',s,2.4),
   check:s=>I('<path d="m5 12 5 5 9-10"/>',s,2.4),
@@ -223,7 +224,7 @@ function sheet(fn){U.sheet=fn;render(); const s=$('.sheet'); if(s) s.scrollTop=0
 function onboarding(){
   return `<div class="box" style="background:var(--p3);border-color:var(--p3)">
     <h4 style="color:var(--ink)">${activeFestival()?"✦":"🌷"} Bắt đầu nào!</h4>
-    <div style="font-size:13.5px;color:var(--sub);margin-bottom:10px">Kho đang trống. Thêm nguyên liệu đầu tiên, import từ file, hoặc dùng dữ liệu mẫu để xem thử.</div>
+    <div style="font-size:13.5px;color:var(--sub);margin-bottom:10px">Kho đang trống. Thêm nguyên liệu đầu tiên, nhập từ file, hoặc dùng dữ liệu mẫu để xem thử.</div>
     <button class="primary" onclick="openMaterialForm()">${ic.plus(18)} Thêm nguyên liệu</button>
     <div class="f2" style="margin-top:0"><button class="ghost" onclick="openImport()">Nhập từ file CSV</button><button class="ghost" onclick="loadSample()">Dữ liệu mẫu</button></div>
   </div>`;
@@ -395,6 +396,7 @@ function vTheme(){
   <div style="padding:4px 16px 0">${S.members.map(u=>`<div class="mrow">${memberAv(u)}<div style="flex:1;min-width:0"><b>${esc(u.name)}</b>${u.id===S.me.id?' <span style="color:var(--muted);font-size:12.5px">(bạn)</span>':''}<div style="font-size:12.5px;color:var(--muted)">${ROLE(u.role)}</div></div>
       ${owner?`<button class="icon-btn" onclick="openMemberForm('${u.id}')" aria-label="Sửa ${esc(u.name)}">${ic.edit(18)}</button>`:''}</div>`).join('')}
     ${owner?`<button class="ghost" onclick="openMemberForm()">+ Thêm thành viên</button>`:''}
+    <button class="ghost qr-open" onclick="openQr()">${ic.phone(18)} Đăng nhập trên điện thoại</button>
     <div class="f2" style="margin-top:0"><button class="ghost" onclick="openPinForm()">Đổi mã PIN</button><button class="ghost" onclick="logout()">Đăng xuất</button></div>
   </div>`+`
   <div class="prev"><div class="pc">${p.cover?`<img src="${esc(p.cover)}" style="width:100%;height:100%;object-fit:cover">`:coverPattern()}</div>
@@ -780,6 +782,45 @@ async function savePin(e){e.preventDefault();const form=e.target,fd=new FormData
   if(fd.get('pin')!==fd.get('pin2')){toast('Hai lần nhập PIN mới không khớp');return}
   await submitting(form,async()=>{ if(await act(()=>api('PUT','/api/auth/pin',{current:fd.get('current'),pin:fd.get('pin')}),'Đã đổi mã PIN')) closeSheet(); });
 }
+/* ---- đăng nhập trên điện thoại bằng mã QR (giống app du lịch) ---- */
+let QR=null, QR_TIMER=null;
+async function openQr(){
+  QR={loading:true}; sheet(qrSheet);
+  try{ const d=await api('POST','/api/auth/qr'); QR={...d, until:Date.now()+d.expiresIn*1000}; }
+  catch(e){ QR={error:e.message}; }
+  if(U.sheet===qrSheet) render();
+  clearInterval(QR_TIMER);
+  QR_TIMER=setInterval(()=>{ const el=$('#qr-left'); if(!el||U.sheet!==qrSheet){ clearInterval(QR_TIMER); return; }
+    const left=Math.max(0,Math.ceil((QR.until-Date.now())/1000)); if(!left){ clearInterval(QR_TIMER); render(); return; }
+    el.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0'); },1000);
+}
+function qrSheet(){
+  const left=QR?.until?Math.max(0,Math.ceil((QR.until-Date.now())/1000)):0, expired=QR?.until&&!left;
+  const lan=QR?.url&&QR.url.startsWith('http://');
+  return `<h2>Đăng nhập trên điện thoại</h2>
+  <div class="lead">Mở camera điện thoại, quét mã rồi bấm <b>Đăng nhập</b>. Không cần chọn tên hay nhập PIN.</div>
+  <div class="qr-box">${QR?.loading?'<span>Đang tạo mã…</span>':QR?.error?`<span class="qr-err">${esc(QR.error)}</span>`:expired?'<span>Mã đã hết hạn</span>':`<div class="qr-img" role="img" aria-label="Mã QR đăng nhập">${QR.svg}</div>`}</div>
+  ${QR?.url&&!expired?`<div class="qr-meta">Mở ${esc(QR.host)} · dùng được 1 lần · hết hạn sau <b id="qr-left">${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}</b></div>`:''}
+  ${lan&&!expired?'<div class="qr-note">Đây là bản chạy trên máy tính: điện thoại phải dùng cùng Wi-Fi với máy tính.</div>':''}
+  <div class="qr-note">Đừng gửi mã này cho người khác: ai quét được sẽ vào app bằng tài khoản của bạn. Muốn mời người mới, hãy thêm họ vào nhóm.</div>
+  ${QR?.error||expired?'<button class="primary" onclick="openQr()">Tạo mã mới</button>':''}
+  <button class="ghost" onclick="closeSheet()">Đóng</button>`;
+}
+// Điện thoại mở link trong mã QR: mã nằm sau dấu # (không gửi lên máy chủ khi tải trang). Chỉ dùng mã khi người dùng bấm nút,
+// để trình xem trước link của camera/Zalo không làm mất mã.
+let QR_IN=(location.hash.match(/^#qr=([\w-]+)$/)||[])[1]||null;
+if(QR_IN) history.replaceState(null,'',location.pathname+location.search);
+function renderQrConfirm(err){
+  authShell(`<div class="lead" style="margin:6px 0 18px">Đăng nhập bằng mã QR từ máy tính</div>
+    ${err?`<div class="ferr" style="width:auto;margin-bottom:14px">${ic.alert(14)}<span>${esc(err)}</span></div>`:`<button class="primary" id="qr-go" onclick="redeemQr()">Đăng nhập trên thiết bị này</button>
+    <div style="font-size:12.5px;color:var(--muted);margin-top:10px;text-align:center">Mã chỉ dùng được một lần.</div>`}
+    <button type="button" class="ghost" onclick="QR_IN=null;renderLogin()">Đăng nhập bằng tên và PIN</button>`);
+}
+async function redeemQr(){
+  const b=$('#qr-go'); if(b){ b.disabled=true; b.textContent='Đang đăng nhập…'; }
+  try{ await api('POST','/api/auth/qr/redeem',{token:QR_IN}); QR_IN=null; await boot(); }
+  catch(e){ renderQrConfirm(e.message); }
+}
 async function logout(){await api('POST','/api/auth/logout').catch(()=>{});S=null;U.view='home';U.sheet=null;U.page=null;boot()}
 
 /* ---- màn đăng nhập / tạo nhóm lần đầu ---- */
@@ -837,8 +878,10 @@ async function doLogin(e){e.preventDefault();const form=e.target,fd=new FormData
 async function boot(){
   try{
     const st=await api('GET','/api/auth/status');
-    if(st.user){ AUTH=null; await refresh(); render(); return; }
     AUTH={...st, pick: st.members.length===1 ? st.members[0].id : (AUTH?.pick||null)};
+    // Mở từ mã QR: luôn hỏi lại trước khi đăng nhập (kể cả khi máy đang đăng nhập tài khoản khác)
+    if(QR_IN && !st.setup) return renderQrConfirm();
+    if(st.user){ AUTH=null; await refresh(); render(); return; }
     st.setup ? renderSetup() : renderLogin();
   }catch(e){ $('#app').innerHTML=`<div class="empty" style="margin:auto">Không kết nối được máy chủ.<br>Kiểm tra mạng (Wi-Fi hoặc 4G) rồi thử lại.<br><br><button class="ghost" style="width:auto;padding:10px 18px" onclick="boot()">Thử lại</button></div>`; }
 }
