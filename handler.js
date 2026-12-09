@@ -10,7 +10,8 @@ const COOKIE = 'knl_sid';
 // opts: { pgPath, uploadsDir } để chạy trên máy/test; bỏ trống trên Vercel (đọc biến môi trường)
 async function createApp(opts = {}) {
   const sql = await openSql({ pgPath: opts.pgPath });
-  await migrate(sql);
+  try { await migrate(sql); }
+  catch (e) { console.error(`Không kết nối/tạo bảng được (${sql.where || sql.kind}):`, e.code || '', e.message); await sql.close().catch(() => {}); throw e; }
   const images = openImages({ dir: opts.uploadsDir });
   const store = openStore(sql, images);
   const auth = createAuth(sql);
