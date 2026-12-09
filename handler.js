@@ -47,7 +47,7 @@ async function createApp(opts = {}) {
       return { ...s, me: ctx.user, members };
     }],
     ['GET', '/api/export', (p, b, ctx, st) => {
-      ctx.headers['Content-Disposition'] = `attachment; filename="kho-nha-lam-${new Date().toISOString().slice(0, 10)}.json"`;
+      ctx.headers['Content-Disposition'] = `attachment; filename="crevia-${new Date().toISOString().slice(0, 10)}.json"`;
       return st.exportAll();
     }],
     ['POST', '/api/seed', (p, b, ctx, st) => st.seed()],
@@ -104,7 +104,7 @@ async function createApp(opts = {}) {
   // Trả về true nếu đã xử lý request (đường dẫn /api/* hoặc /uploads/*), false để nơi gọi phục vụ file tĩnh
   async function handle(req, res) {
     const url = new URL(req.url, 'http://x');
-    let p; try { p = decodeURIComponent(url.pathname); } catch { send(res, 400, 'Bad request', 'text/plain'); return true; }
+    let p; try { p = decodeURIComponent(url.pathname); } catch { send(res, 400, 'Đường dẫn không hợp lệ', 'text/plain; charset=utf-8'); return true; }
     const isUpload = /^\/(api\/)?uploads\//.test(p);
     if (!p.startsWith('/api/') && !isUpload) return false;
     const token = cookieToken(req);
@@ -114,11 +114,11 @@ async function createApp(opts = {}) {
       ctx.user = await auth.session(token);
       // Ảnh đã tải lên (hóa đơn, nguyên liệu…): chỉ thành viên đã đăng nhập mới xem được
       if (isUpload) {
-        if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed');
+        if (req.method !== 'GET') throw new HttpError(405, 'Thao tác không được hỗ trợ');
         if (!ctx.user) throw new HttpError(401, 'Cần đăng nhập');
         const name = p.split('/').pop();
         const file = images.SAFE_NAME.test(name) ? await images.get(name) : null;
-        if (!file) return send(res, 404, 'Not found', 'text/plain'), true;
+        if (!file) return send(res, 404, 'Không tìm thấy ảnh', 'text/plain; charset=utf-8'), true;
         return send(res, 200, file.body, file.type, { 'Cache-Control': 'private, max-age=31536000, immutable' }), true;
       }
       for (const r of routes) {

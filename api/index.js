@@ -7,7 +7,7 @@ const app = () => ready ||= createApp().catch(e => { ready = null; throw e; });
 
 module.exports = async (req, res) => {
   try {
-    if (!(await (await app()).handle(req, res))) { res.statusCode = 404; res.end('Not found'); }
+    if (!(await (await app()).handle(req, res))) { res.statusCode = 404; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify({ error: 'API không tồn tại' })); }
   } catch (e) {
     console.error(e);
     const missing = !(process.env.DATABASE_URL || process.env.POSTGRES_URL);
