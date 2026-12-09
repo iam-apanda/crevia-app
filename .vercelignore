@@ -1,0 +1,8 @@
+# Không bao giờ tải lên Vercel: dữ liệu thật, khóa bí mật, file chỉ dùng khi phát triển
+data/
+.env*
+.vercel
+.claude/
+demo/
+test/
+node_modules/
