@@ -372,3 +372,7 @@ html.fest-xmas body{background:var(--p1)}
 @media (prefers-reduced-motion:reduce){.mk-l{animation:none;opacity:1}}
 .crev-sign{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);margin-top:34px}
 .crev-foot{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--muted);font-size:12.5px;padding:0 16px 34px}
+/* Bảng thứ hai chồng lên bảng đang mở (tạo nguyên liệu ngay trong form thành phẩm) */
+.scrim.s2{z-index:50}
+.sheet.s2{z-index:51;max-height:88%}
+.rr-act{display:flex;flex-wrap:wrap;column-gap:18px;margin-bottom:6px}

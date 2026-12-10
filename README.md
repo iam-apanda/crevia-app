@@ -20,7 +20,7 @@ Quản lý nguyên liệu, thành phẩm, hóa đơn và kế hoạch làm đồ
    App nhớ đăng nhập 30 ngày trên mỗi thiết bị.
 4. **Thanh điều hướng dưới cùng:**
    - **Kho:** tồn kho từng nguyên liệu. Nút **＋** để thêm. Bấm vào một nguyên liệu để sửa, cộng/trừ nhanh, xem đã dùng ở thành phẩm nào.
-   - **Thành phẩm:** khai báo nguyên liệu cần cho 1 sản phẩm và thời gian làm. Ghi **lô sản xuất** để app tự trừ kho.
+   - **Thành phẩm:** khai báo nguyên liệu cần cho 1 sản phẩm và thời gian làm. Ghi **lô sản xuất** để app tự trừ kho. Thiếu nguyên liệu trong kho thì chọn **＋ Nguyên liệu mới…** (hoặc bấm **Tạo nguyên liệu mới**): một bảng mở chồng lên, lưu xong bạn quay lại thành phẩm với nguyên liệu đã chọn sẵn, không phải nhập lại gì.
    - **Hóa đơn:** **Chụp ảnh** (mở camera) hoặc **Thư viện** (chọn ảnh có sẵn), chọn nơi mua, nhập số lượng và đơn giá. Lưu hóa đơn thì kho tự cộng.
    - **Kế hoạch:** nhập số ngày và số giờ rảnh mỗi ngày, chọn kiểu ưu tiên, app gợi ý món nên làm và nguyên liệu cần mua thêm.
    - **Bảng tin:** ai trong nhóm vừa thêm, nhập, làm gì.
