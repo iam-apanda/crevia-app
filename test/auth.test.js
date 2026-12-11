@@ -100,6 +100,18 @@ test('mã QR đăng nhập trên điện thoại: phải đăng nhập mới t�
   assert.equal((await guest('POST', '/api/auth/qr/redeem', {})).status, 400);
 });
 
+test('mã QR trên Vercel trỏ đúng địa chỉ máy tính đang mở, không trỏ tới địa chỉ bị Vercel khóa', async () => {
+  const keep = { ...process.env };
+  Object.assign(process.env, { VERCEL: '1', VERCEL_ENV: 'production', VERCEL_URL: 'crevia-abc123-team.vercel.app',
+    VERCEL_PROJECT_PRODUCTION_URL: 'crevia-team.vercel.app' });
+  try {
+    const qr = (host) => owner('POST', '/api/auth/qr', {}, { 'x-forwarded-host': host, 'x-forwarded-proto': 'https' });
+    assert.equal((await qr('crevia-app.vercel.app')).body.host, 'crevia-app.vercel.app');       // tên miền chính đang mở
+    assert.equal((await qr('crevia-abc123-team.vercel.app')).body.host, 'crevia-team.vercel.app'); // link riêng 1 bản triển khai
+    assert.match((await qr('crevia-app.vercel.app')).body.url, /^https:\/\/crevia-app\.vercel\.app\/#qr=/);
+  } finally { for (const k of ['VERCEL', 'VERCEL_ENV', 'VERCEL_URL', 'VERCEL_PROJECT_PRODUCTION_URL']) if (k in keep) process.env[k] = keep[k]; else delete process.env[k]; }
+});
+
 test('đổi PIN: phải đúng PIN cũ, thiết bị khác bị đăng xuất', async () => {
   const linh2 = client();
   await linh2('POST', '/api/auth/login', { userId: linhId, pin: '1111' });

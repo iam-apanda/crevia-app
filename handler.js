@@ -107,11 +107,16 @@ async function createApp(opts = {}) {
     req.on('error', reject);
   });
 
-  // Địa chỉ điện thoại mở được: bản Vercel dùng tên miền chính (link riêng từng bản triển khai bị Vercel khóa);
-  // chạy trên máy mà đang mở bằng localhost thì đổi sang IP trong mạng Wi-Fi để điện thoại vào được
+  // Địa chỉ điện thoại mở được: dùng đúng địa chỉ máy tính đang mở (VD crevia-app.vercel.app).
+  // Không dùng VERCEL_PROJECT_PRODUCTION_URL: sau khi đổi tên project, biến này trỏ tới crevia-iam-apanda.vercel.app,
+  // địa chỉ bị Vercel khóa bằng màn đăng nhập Vercel nên điện thoại quét xong không vào được app.
+  // Chỉ khi máy tính đang mở link riêng của một bản triển khai (cũng bị khóa) mới đổi sang tên miền chính.
+  // Chạy trên máy mà đang mở bằng localhost thì đổi sang IP trong mạng Wi-Fi để điện thoại vào được.
   const lanIp = () => Object.values(os.networkInterfaces()).flat().find(n => n && n.family === 'IPv4' && !n.internal)?.address;
   const phoneOrigin = ctx => {
-    if (process.env.VERCEL_ENV === 'production' && process.env.VERCEL_PROJECT_PRODUCTION_URL) return 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    const { VERCEL_URL, VERCEL_BRANCH_URL, VERCEL_PROJECT_PRODUCTION_URL } = process.env;
+    if (process.env.VERCEL && (!ctx.host || ctx.host === VERCEL_URL || ctx.host === VERCEL_BRANCH_URL) && VERCEL_PROJECT_PRODUCTION_URL)
+      return 'https://' + VERCEL_PROJECT_PRODUCTION_URL;
     const u = new URL((ctx.https ? 'https://' : 'http://') + (ctx.host || 'localhost'));
     if (!process.env.VERCEL && /^(localhost|127.0.0.1|[::1])$/.test(u.hostname) && lanIp()) u.hostname = lanIp();
     return u.origin;
