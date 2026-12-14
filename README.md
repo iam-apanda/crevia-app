@@ -2,7 +2,7 @@
 
 Quản lý nguyên liệu, thành phẩm, hóa đơn và kế hoạch làm đồ handmade, có đăng nhập cho nhóm nhỏ.
 
-**Địa chỉ:** https://crevia-app.vercel.app (địa chỉ cũ kho-nha-lam.vercel.app đã ngừng dùng).
+**Địa chỉ:** https://crevia-app.vercel.app 
 
 ## Hướng dẫn sử dụng
 
