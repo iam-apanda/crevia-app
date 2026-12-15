@@ -38,9 +38,8 @@ test('chưa có ai: cần tạo nhóm, mọi API dữ liệu bị chặn', async
 
 test('tạo chủ xưởng: cookie HttpOnly, chỉ tạo được 1 lần', async () => {
   assert.equal((await owner('POST', '/api/auth/setup', { name: 'Mai', pin: '12' })).status, 400); // PIN quá ngắn
-  assert.equal((await owner('POST', '/api/auth/setup', { name: 'Mai', pin: '2468' })).status, 400); // PIN mới phải đủ 6 số
-  assert.equal((await owner('POST', '/api/auth/setup', { name: 'Mai', pin: 'abcdef' })).status, 400); // chỉ nhận chữ số
-  const r = await owner('POST', '/api/auth/setup', { name: 'Mai', pin: '246802' });
+  assert.equal((await owner('POST', '/api/auth/setup', { name: 'Mai', pin: '1234' })).status, 400); // PIN mới cần ít nhất 6 ký tự
+  const r = await owner('POST', '/api/auth/setup', { name: 'Mai', pin: '246810' });
   assert.equal(r.status, 200);
   assert.match(r.setCookie, /HttpOnly/); assert.match(r.setCookie, /SameSite=Lax/);
   assert.equal(r.body.user.role, 'owner');
@@ -103,6 +102,18 @@ test('mã QR đăng nhập trên điện thoại: phải đăng nhập mới t�
   assert.equal((await guest('POST', '/api/auth/qr/redeem', {})).status, 400);
 });
 
+test('mã QR trên Vercel trỏ đúng địa chỉ máy tính đang mở, không trỏ tới địa chỉ bị Vercel khóa', async () => {
+  const keep = { ...process.env };
+  Object.assign(process.env, { VERCEL: '1', VERCEL_ENV: 'production', VERCEL_URL: 'crevia-abc123-team.vercel.app',
+    VERCEL_PROJECT_PRODUCTION_URL: 'crevia-team.vercel.app' });
+  try {
+    const qr = (host) => owner('POST', '/api/auth/qr', {}, { 'x-forwarded-host': host, 'x-forwarded-proto': 'https' });
+    assert.equal((await qr('crevia-app.vercel.app')).body.host, 'crevia-app.vercel.app');       // tên miền chính đang mở
+    assert.equal((await qr('crevia-abc123-team.vercel.app')).body.host, 'crevia-team.vercel.app'); // link riêng 1 bản triển khai
+    assert.match((await qr('crevia-app.vercel.app')).body.url, /^https:\/\/crevia-app\.vercel\.app\/#qr=/);
+  } finally { for (const k of ['VERCEL', 'VERCEL_ENV', 'VERCEL_URL', 'VERCEL_PROJECT_PRODUCTION_URL']) if (k in keep) process.env[k] = keep[k]; else delete process.env[k]; }
+});
+
 test('đổi PIN: phải đúng PIN cũ, thiết bị khác bị đăng xuất', async () => {
   const linh2 = client();
   await linh2('POST', '/api/auth/login', { userId: linhId, pin: '111111' });
@@ -136,11 +147,11 @@ test('đăng xuất và xóa thành viên làm mất phiên; hoạt động cũ 
   assert.equal((await owner('GET', '/api/state')).status, 401);
 });
 
-test('PIN cũ 4 số (đặt trước khi bắt buộc 6 số) vẫn đăng nhập được, rồi đổi sang 6 số', async () => {
+test('PIN cũ 4 số (đặt trước quy định 6 ký tự) vẫn đăng nhập được; PIN mới phải đủ 6 ký tự', async () => {
   await server.app.sql.query('INSERT INTO users(id,name,role,pin_hash,color,created) VALUES(?,?,?,?,?,?)',
     ['ucu', 'Cũ', 'member', await hashPin('1357'), 1, Date.now()]);
   const old = client();
   assert.equal((await old('POST', '/api/auth/login', { userId: 'ucu', pin: '1357' })).status, 200);
-  assert.equal((await old('PUT', '/api/auth/pin', { current: '1357', pin: '2468' })).status, 400); // PIN mới vẫn phải 6 số
+  assert.equal((await old('PUT', '/api/auth/pin', { current: '1357', pin: '2468' })).status, 400); // PIN mới cần ít nhất 6 ký tự
   assert.equal((await old('PUT', '/api/auth/pin', { current: '1357', pin: '135790' })).status, 200);
 });

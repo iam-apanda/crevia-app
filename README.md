@@ -2,7 +2,7 @@
 
 Quản lý nguyên liệu, thành phẩm, hóa đơn và kế hoạch làm đồ handmade, có đăng nhập cho nhóm nhỏ.
 
-**Địa chỉ:** https://crevia-app.vercel.app (địa chỉ cũ kho-nha-lam.vercel.app đã ngừng dùng).
+**Địa chỉ:** https://crevia-app.vercel.app 
 
 ## Hướng dẫn sử dụng
 
@@ -20,7 +20,7 @@ Quản lý nguyên liệu, thành phẩm, hóa đơn và kế hoạch làm đồ
    App nhớ đăng nhập 30 ngày trên mỗi thiết bị.
 4. **Thanh điều hướng dưới cùng:**
    - **Kho:** tồn kho từng nguyên liệu. Nút **＋** để thêm. Bấm vào một nguyên liệu để sửa, cộng/trừ nhanh, xem đã dùng ở thành phẩm nào.
-   - **Thành phẩm:** khai báo nguyên liệu cần cho 1 sản phẩm và thời gian làm. Ghi **lô sản xuất** để app tự trừ kho.
+   - **Thành phẩm:** khai báo nguyên liệu cần cho 1 sản phẩm và thời gian làm. Ghi **lô sản xuất** để app tự trừ kho. Thiếu nguyên liệu trong kho thì chọn **＋ Nguyên liệu mới…** (hoặc bấm **Tạo nguyên liệu mới**): một bảng mở chồng lên, lưu xong bạn quay lại thành phẩm với nguyên liệu đã chọn sẵn, không phải nhập lại gì.
    - **Hóa đơn:** **Chụp ảnh** (mở camera) hoặc **Thư viện** (chọn ảnh có sẵn), chọn nơi mua, nhập số lượng và đơn giá. Lưu hóa đơn thì kho tự cộng.
    - **Kế hoạch:** nhập số ngày và số giờ rảnh mỗi ngày, chọn kiểu ưu tiên, app gợi ý món nên làm và nguyên liệu cần mua thêm.
    - **Bảng tin:** ai trong nhóm vừa thêm, nhập, làm gì.
@@ -143,7 +143,7 @@ Lần đầu mở app sẽ hiện màn **tạo nhóm**: nhập tên, tên thươ
 
 Mỗi người chọn tên mình rồi nhập mã PIN. Nếu nhóm chỉ có 1 người, app vào thẳng bước nhập PIN.
 
-- **Mã PIN:** đúng 6 chữ số, áp dụng khi tạo nhóm, thêm thành viên, đặt lại hoặc tự đổi PIN. Ai đã đặt PIN theo quy định cũ (4–32 ký tự) vẫn đăng nhập bằng PIN đó được; khi đổi PIN thì phải chọn PIN 6 số.
+- **Mã PIN:** từ 6 đến 32 ký tự, có thể là số hoặc chữ. PIN đặt trước khi đổi quy định (4–5 ký tự) vẫn đăng nhập được; khi đổi PIN thì cần đủ 6 ký tự.
 - **Ghi nhớ đăng nhập:** 30 ngày trên mỗi thiết bị. Bấm **Đăng xuất** trong màn **Giao diện** để thoát sớm.
 - **Sai PIN 5 lần liên tiếp:** khóa đăng nhập 5 phút cho tài khoản đó từ cùng địa chỉ mạng. Số lần sai được lưu trong database nên vẫn giữ khi server khởi động lại.
 
@@ -176,7 +176,7 @@ Bảng tin ghi rõ ai đã thêm nguyên liệu, nhập hóa đơn hay làm hàn
 - **Mã PIN** được băm bằng scrypt, server không lưu PIN gốc.
 - **Phiên đăng nhập** lưu trong cookie mà JavaScript trên trang không đọc được.
 - **Ảnh hóa đơn, ảnh nguyên liệu, ảnh sản phẩm và ảnh bìa** chỉ người đã đăng nhập mới xem được. Riêng **ảnh đại diện shop** ai mở trang cũng thấy, vì nó hiện ở màn đăng nhập.
-- **Bản trên Vercel:** chạy HTTPS, cookie đăng nhập có thêm cờ `Secure`. Ai có đường dẫn cũng thấy được màn đăng nhập và danh sách tên thành viên, nên mã PIN là lớp bảo vệ duy nhất: tránh PIN dễ đoán như 123456 hay ngày sinh, và nên đổi những PIN cũ ngắn hơn 6 số.
+- **Bản trên Vercel:** chạy HTTPS, cookie đăng nhập có thêm cờ `Secure`. Ai có đường dẫn cũng thấy được màn đăng nhập và danh sách tên thành viên, nên mã PIN là lớp bảo vệ duy nhất: tránh PIN dễ đoán như 123456 hay ngày sinh, và nên đổi những PIN cũ ngắn hơn 6 ký tự.
 - **Bản chạy trên máy:** chạy HTTP trong mạng nhà, nên chỉ dùng ở mạng nhà hoặc xưởng. Ở mạng công cộng, hãy đặt `HOST=127.0.0.1`.
 
 ## Bảng màu và giao diện lễ hội

@@ -212,7 +212,9 @@ function render(){
   applyTheme();
   const sc = $('#sc'), y = sc ? sc.scrollTop : 0, pg = $('.page'), py = pg ? pg.scrollTop : 0, hadPage = !!pg;
   const v = {home:vHome, stock:vStock, products:vProducts, theme:vTheme}[U.view]();
+  const l2 = $('#layer2');
   $('#app').innerHTML = `<div class="scroll" id="sc">${v}</div>${nav()}${U.page?U.page():''}${U.sheet?`<div class="scrim" onclick="closeSheet()"></div><div class="sheet"><div class="grab"></div>${U.sheet()}</div>`:''}`;
+  if(l2 && U.sheet) $('#app').appendChild(l2); // bảng thứ hai (nếu đang mở) vẫn nằm trên cùng
   $('#sc').scrollTop = y;
   const p2=$('.page'); if(p2){ if(U.anim) p2.classList.add('anim'); else if(hadPage) p2.scrollTop=py; }
   U.anim=false;
@@ -223,8 +225,11 @@ function nav(){
   return `<nav class="nav">${b('home',ic.home,'Trang chủ')}${b('stock',ic.box,'Kho nguyên liệu')}<button class="plus" onclick="openAdd()" aria-label="Thêm">${ic.plus(24)}</button>${b('products',ic.gift,'Thành phẩm')}${b('theme',ic.brush,'Giao diện')}</nav>`;
 }
 function topbar(title,right=''){return `<div class="topbar">${avatarHTML('mini-av')}<h1>${title}</h1>${right}</div>`}
-function closeSheet(){U.sheet=null;render()}
-function sheet(fn){U.sheet=fn;render(); const s=$('.sheet'); if(s) s.scrollTop=0}
+function closeSheet(){closeSheet2();U.sheet=null;render()}
+function sheet(fn){closeSheet2();U.sheet=fn;render(); const s=$('.sheet'); if(s) s.scrollTop=0}
+/* Bảng thứ hai chồng lên bảng đang mở. Không vẽ lại màn hình, nên form bên dưới giữ nguyên mọi thứ đã nhập. */
+function sheet2(html){closeSheet2();$('#app').insertAdjacentHTML('beforeend',`<div id="layer2"><div class="scrim s2" onclick="closeSheet2()"></div><div class="sheet s2"><div class="grab"></div>${html}</div></div>`)}
+function closeSheet2(){$('#layer2')?.remove()}
 
 /* =========================================================
    6. TRANG CHỦ
@@ -508,17 +513,17 @@ function openAdd(){sheet(()=>`<h2>Thêm mới</h2><div class="lead">Bạn muốn
    .map(([f,i,t,s])=>`<button class="opt" onclick="${f}"><span class="oi">${i(22)}</span><span><b>${t}</b><small>${s}</small></span></button>`).join('')}`)}
 
 const needMaterials = `<div class="note">Bạn cần thêm ít nhất 1 nguyên liệu trước. <a class="link-btn" style="display:inline" onclick="openMaterialForm()">Thêm nguyên liệu →</a></div>`;
-function storeSelect(id){return `<select class="in" name="store" onchange="document.getElementById('newStore').style.display=this.value==='__new'?'block':'none'">
+function storeSelect(id){return `<select class="in" name="store" onchange="this.nextElementSibling.style.display=this.value==='__new'?'block':'none'">
   <option value="">— Chưa rõ —</option>${S.stores.map(s=>`<option value="${s.id}" ${s.id===id?'selected':''}>${esc(s.name)}</option>`).join('')}<option value="__new">+ Nơi mua mới…</option></select>
-  <div id="newStore" style="display:none;margin-top:10px" class="note"><div class="f"><label>Tên nơi mua</label><input class="in" name="sname" placeholder="VD: Tiệm Len Nhà Mây"></div>
+  <div style="display:none;margin-top:10px" class="note"><div class="f"><label>Tên nơi mua</label><input class="in" name="sname" placeholder="VD: Tiệm Len Nhà Mây"></div>
   <div class="f" style="margin:0"><label>Địa chỉ / link shop</label><input class="in" name="saddr" placeholder="Số nhà, đường… hoặc link Shopee"></div></div>`}
 const storeBody = fd => ({store:fd.get('store'), newStore:{name:fd.get('sname'), address:fd.get('saddr')}});
 /* Ô tải ảnh. Mặc định: điện thoại tự hỏi "Thư viện ảnh / Chụp ảnh". two=true: hiện 2 nút riêng Chụp ảnh / Thư viện. */
 const icCam=I('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',16);
 const icLib=I('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',16);
 function uploader(label,hint,cur,emoji,two=false){
-  const pv=`<div class="pv" id="pv">${cur?`<img src="${esc(cur)}">`:`<span style="font-size:26px">${emoji}</span>`}</div>`;
-  const hidden=`<input type="hidden" name="photo" id="photo" value="${esc(cur||'')}">`;
+  const pv=`<div class="pv">${cur?`<img src="${esc(cur)}">`:`<span style="font-size:26px">${emoji}</span>`}</div>`;
+  const hidden=`<input type="hidden" name="photo" value="${esc(cur||'')}">`;
   if(!two) return `<label class="upl">${pv}<span>${label}<small>${hint}</small></span>
   <input type="file" accept="image/*" hidden onchange="pickImg(this)"></label>${hidden}`;
   return `<div class="upl">${pv}<div style="flex:1;min-width:0"><span>${label}<small>${hint}</small></span>
@@ -527,12 +532,15 @@ function uploader(label,hint,cur,emoji,two=false){
       <label class="upl-b">${icLib} Thư viện<input type="file" accept="image/*" hidden onchange="pickImg(this)"></label>
     </div></div></div>${hidden}`}
 
-async function pickImg(input){const f=input.files[0];input.value='';if(!f)return;try{const d=await readImg(f);$('#photo').value=d;$('#pv').innerHTML=`<img src="${d}">`}catch(e){toast(e.message)}}
+// Ảnh chọn xong gắn vào đúng form chứa nút (có thể đang mở 2 form chồng nhau)
+async function pickImg(input){const f=input.files[0];input.value='';if(!f)return;const box=input.closest('form')||document;
+  try{const d=await readImg(f);box.querySelector('[name=photo]').value=d;box.querySelector('.pv').innerHTML=`<img src="${d}">`}catch(e){toast(e.message)}}
 
 /* --- nguyên liệu --- */
 function openMaterialForm(id){
   sheet(()=>{const m=id?mat(id):null; return `<h2>${m?'Sửa':'Nhập'} nguyên liệu</h2><div class="lead">Thông tin để tính tồn kho và giá vốn.</div>
-  <form onsubmit="saveMaterial(event,'${id||''}')">
+  ${materialFields(m,`saveMaterial(event,'${id||''}')`,m?`<button type="button" class="del" onclick="delMaterial('${m.id}')">Xóa nguyên liệu</button>`:'')}`})}
+function materialFields(m,submit,extra=''){return `<form onsubmit="${submit}">
     <div class="f">${uploader('Ảnh nguyên liệu','Chụp hoặc chọn từ thư viện',m?.photo,m?.emoji||'📷')}</div>
     <div class="f"><label>Tên nguyên liệu</label><input class="in" name="name" required maxlength="200" value="${esc(m?.name||'')}" placeholder="VD: Hạt ngọc trai 8mm"></div>
     <div class="f2"><div class="f"><label>Số lượng tồn</label><input class="in" name="stock" type="number" min="0" step="any" required value="${m?.stock??''}"></div>
@@ -541,11 +549,40 @@ function openMaterialForm(id){
     <div class="f"><label>Báo khi còn dưới</label><input class="in" name="min" type="number" min="0" step="any" value="${m?.min??''}"></div></div>
     <div class="f"><label>Nơi mua</label>${storeSelect(m?.store)}</div>
     <button class="primary">${ic.check(18)} Lưu nguyên liệu</button>
-    ${m?`<button type="button" class="del" onclick="delMaterial('${m.id}')">Xóa nguyên liệu</button>`:''}
-  </form>`})}
-async function saveMaterial(e,id){e.preventDefault();const form=e.target,fd=new FormData(form);
-  const body={name:fd.get('name'),stock:fd.get('stock'),unit:fd.get('unit'),price:fd.get('price'),min:fd.get('min'),photo:fd.get('photo')||null,...storeBody(fd)};
+    ${extra}
+  </form>`}
+const materialBody = fd => ({name:fd.get('name'),stock:fd.get('stock'),unit:fd.get('unit'),price:fd.get('price'),min:fd.get('min'),photo:fd.get('photo')||null,...storeBody(fd)});
+async function saveMaterial(e,id){e.preventDefault();const form=e.target,body=materialBody(new FormData(form));
   await submitting(form,async()=>{ if(await act(()=>id?api('PUT',`/api/materials/${id}`,body):api('POST','/api/materials',body),'Đã lưu nguyên liệu')) closeSheet(); });
+}
+
+/* Tạo nguyên liệu mới ngay trong form thành phẩm: mở bảng chồng lên, lưu xong chọn sẵn vào hàng đang thêm.
+   MAT_FOR = ô chọn nguyên liệu của hàng đó (null: thêm hàng mới ở cuối). */
+let MAT_FOR=null;
+function newMaterialFor(sel){
+  if(sel){ sel.value=sel.dataset.prev||''; } // giữ lựa chọn cũ cho tới khi lưu xong
+  MAT_FOR=sel;
+  sheet2(`<h2>Nguyên liệu mới</h2><div class="lead">Lưu xong bạn quay lại thành phẩm, nguyên liệu này được chọn sẵn. Thông tin thành phẩm đã nhập vẫn giữ nguyên.</div>
+  ${materialFields(null,'saveMaterialInline(event)',`<button type="button" class="ghost" onclick="closeSheet2()">Quay lại thành phẩm</button>`)}`);
+  $('#layer2 [name=name]')?.focus();
+}
+async function saveMaterialInline(e){e.preventDefault();const form=e.target,body=materialBody(new FormData(form));
+  const key=s=>String(s||'').trim().toLowerCase(), same=S.materials.find(m=>key(m.name)===key(body.name));
+  if(same){ useMaterial(same.id); toast(`Kho đã có "${same.name}", mình chọn luôn nguyên liệu này`); return; }
+  await submitting(form,async()=>{
+    try{ const r=await api('POST','/api/materials',body); await refresh(); useMaterial(r.id); toast('Đã thêm nguyên liệu vào kho'); }
+    catch(err){ toast(err.message); }
+  });
+}
+function useMaterial(id){
+  const sel=MAT_FOR; MAT_FOR=null; closeSheet2();
+  const rows=$('#rows'); if(!rows) return;
+  rows.querySelectorAll('select[name=rm]').forEach(s=>{const v=s.value;s.innerHTML=matOptions(v);s.value=v;s.dataset.prev=v}); // thêm lựa chọn mới vào mọi hàng
+  let row;
+  if(sel && sel.isConnected){ sel.value=id; sel.dataset.prev=id; row=sel.closest('.rr'); }
+  else { rows.insertAdjacentHTML('beforeend',recipeRow({m:id})); row=rows.lastElementChild; }
+  $('#noMat')?.remove(); $('#addRow')?.style.removeProperty('display');
+  row?.querySelector('[name=rq]')?.focus();
 }
 function delMaterial(id){const m=mat(id),used=S.products.filter(p=>p.recipe.some(r=>r.m===id));
   if(!confirm(`Xóa "${m.name}"?`+(used.length?`\nNguyên liệu này sẽ bị gỡ khỏi công thức: ${used.map(p=>p.name).join(', ')}.`:''))) return;
@@ -568,7 +605,10 @@ function openMaterial(id){
 function adj(id,d){const m=mat(id);m.stock=Math.max(0,m.stock+d);render();api('POST',`/api/materials/${id}/adjust`,{delta:d}).catch(async e=>{toast(e.message);await refresh();render()})}
 
 /* --- thành phẩm --- */
-function recipeRow(r={}){return `<div class="f3 f3r rr"><div><select class="in" name="rm">${S.materials.map(m=>`<option value="${m.id}" ${m.id===r.m?'selected':''}>${m.emoji} ${esc(m.name)} (${esc(m.unit)})</option>`).join('')}</select></div>
+const NEW_MAT='__newmat';
+function matOptions(sel){return S.materials.map(m=>`<option value="${m.id}" ${m.id===sel?'selected':''}>${m.emoji} ${esc(m.name)} (${esc(m.unit)})</option>`).join('')+`<option value="${NEW_MAT}">＋ Nguyên liệu mới…</option>`}
+function recipeRow(r={}){const v=r.m||S.materials[0]?.id||'';
+  return `<div class="f3 f3r rr"><div><select class="in" name="rm" data-prev="${v}" onchange="if(this.value===NEW_MAT)newMaterialFor(this);else this.dataset.prev=this.value">${matOptions(v)}</select></div>
   <div><input class="in" name="rq" type="number" min="0" step="any" placeholder="SL" value="${r.q??''}" required></div><button type="button" class="x" onclick="this.parentElement.remove()" aria-label="Bỏ">${ic.x(14)}</button></div>`}
 function openProductForm(id){
   sheet(()=>{const p=id?prod(id):null; return `<h2>${p?'Sửa':'Tạo'} thành phẩm</h2><div class="lead">Định mức nguyên liệu cho <b>1</b> thành phẩm và thời gian làm.</div>
@@ -578,13 +618,15 @@ function openProductForm(id){
     <div class="f2"><div class="f"><label>Thời gian làm (phút / sp)</label><input class="in" name="minutes" type="number" min="1" required value="${p?.minutes??''}" placeholder="45"></div>
     <div class="f"><label>Giá bán (đ)</label><input class="in" name="price" type="number" min="0" value="${p?.price??''}"></div></div>
     <label style="font-size:12.5px;font-weight:600;color:var(--muted)">Nguyên liệu cần cho 1 sản phẩm</label>
-    ${S.materials.length?`<div id="rows">${(p?.recipe?.length?p.recipe:[{}]).map(recipeRow).join('')}</div>
-    <button type="button" class="link-btn" onclick="document.getElementById('rows').insertAdjacentHTML('beforeend',recipeRow())">${ic.plus(16)} Thêm nguyên liệu</button>`:needMaterials}
+    <div id="rows">${S.materials.length?(p?.recipe?.length?p.recipe:[{}]).map(recipeRow).join(''):''}</div>
+    ${S.materials.length?'':`<div class="note" id="noMat">Kho chưa có nguyên liệu nào. Bấm <b>Tạo nguyên liệu mới</b> để thêm ngay tại đây, thông tin thành phẩm bạn đã nhập vẫn được giữ.</div>`}
+    <div class="rr-act"><button type="button" class="link-btn" id="addRow" ${S.materials.length?'':'style="display:none"'} onclick="document.getElementById('rows').insertAdjacentHTML('beforeend',recipeRow())">${ic.plus(16)} Thêm nguyên liệu</button>
+    <button type="button" class="link-btn" onclick="newMaterialFor(null)">${ic.plus(16)} Tạo nguyên liệu mới</button></div>
     <button class="primary">${ic.check(18)} Lưu thành phẩm</button>
     ${p?`<button type="button" class="del" onclick="delProduct('${p.id}')">Xóa thành phẩm</button>`:''}
   </form>`})}
 async function saveProduct(e,id){e.preventDefault();const form=e.target,fd=new FormData(form),ms=fd.getAll('rm'),qs=fd.getAll('rq');
-  const body={name:fd.get('name'),minutes:fd.get('minutes'),price:fd.get('price'),photo:fd.get('photo')||null,recipe:ms.map((m,i)=>({m,q:+qs[i]}))};
+  const body={name:fd.get('name'),minutes:fd.get('minutes'),price:fd.get('price'),photo:fd.get('photo')||null,recipe:ms.map((m,i)=>({m,q:+qs[i]})).filter(r=>r.m&&r.m!==NEW_MAT)};
   await submitting(form,async()=>{
     let newId=id;
     const ok=await act(async()=>{const r=id?await api('PUT',`/api/products/${id}`,body):await api('POST','/api/products',body);newId=r.id},'Đã lưu thành phẩm');
@@ -810,7 +852,7 @@ function openMemberForm(id){
   <div class="lead">${u?'Đặt lại PIN sẽ đăng xuất người này khỏi mọi thiết bị.':'Gửi tên và mã PIN cho người đó để họ đăng nhập trên điện thoại của mình.'}</div>
   <form onsubmit="saveMember(event,'${id||''}')">
     <div class="f"><label>Tên</label><input class="in" name="name" required maxlength="40" value="${esc(u?.name||'')}" placeholder="VD: Linh"></div>
-    <div class="f"><label>${u?'Đặt lại mã PIN (6 chữ số, để trống nếu giữ nguyên)':'Mã PIN (6 chữ số)'}</label><input class="in" name="pin" ${NEW_PIN} ${u?'':'required'}></div>
+    <div class="f"><label>${u?'Đặt lại mã PIN (để trống nếu giữ nguyên)':'Mã PIN (ít nhất 6 ký tự)'}</label><input class="in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="32" ${u?'':'required'}></div>
     <div class="f"><label>Quyền</label><select class="in" name="role">${['member','owner'].map(r=>`<option value="${r}" ${(u?.role||'member')===r?'selected':''}>${ROLE(r)}${r==='owner'?' — quản lý thành viên':''}</option>`).join('')}</select></div>
     <button class="primary">${ic.check(18)} Lưu</button>
     ${u&&!self?`<button type="button" class="del" onclick="delMember('${u.id}')">Xóa khỏi nhóm</button>`:''}
@@ -824,8 +866,8 @@ function delMember(id){const u=member(id);if(!confirm(`Xóa ${u.name} khỏi nh�
 function openPinForm(){sheet(()=>`<h2>Đổi mã PIN</h2><div class="lead">Các thiết bị khác đang đăng nhập tài khoản này sẽ bị đăng xuất.</div>
   <form onsubmit="savePin(event)">
     <div class="f"><label>Mã PIN hiện tại</label><input class="in" name="current" type="password" inputmode="numeric" autocomplete="current-password" required></div>
-    <div class="f"><label>Mã PIN mới (6 chữ số)</label><input class="in" name="pin" ${NEW_PIN} required></div>
-    <div class="f"><label>Nhập lại mã PIN mới</label><input class="in" name="pin2" ${NEW_PIN} required></div>
+    <div class="f"><label>Mã PIN mới (ít nhất 6 ký tự)</label><input class="in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="32" required></div>
+    <div class="f"><label>Nhập lại mã PIN mới</label><input class="in" name="pin2" type="password" inputmode="numeric" autocomplete="new-password" required></div>
     <button class="primary">${ic.check(18)} Đổi mã PIN</button></form>`)}
 async function savePin(e){e.preventDefault();const form=e.target,fd=new FormData(form);
   if(fd.get('pin')!==fd.get('pin2')){toast('Hai lần nhập PIN mới không khớp');return}
@@ -872,10 +914,6 @@ async function redeemQr(){
 }
 async function logout(){await api('POST','/api/auth/logout').catch(()=>{});S=null;U.view='home';U.sheet=null;U.page=null;boot()}
 
-/* Ô nhập PIN mới: đúng 6 chữ số (server cũng kiểm tra). Ô đăng nhập và ô "PIN hiện tại" không giới hạn,
-   để ai đã đặt PIN 4–5 ký tự trước đây vẫn đăng nhập và đổi sang PIN 6 số được. */
-const NEW_PIN = 'type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6}" minlength="6" maxlength="6"';
-
 /* ---- màn đăng nhập / tạo nhóm lần đầu ---- */
 let AUTH=null;
 function authShell(inner, firstTime=false){
@@ -889,8 +927,8 @@ function renderSetup(){
   <form onsubmit="doSetup(event)">
     <div class="f"><label>Tên của bạn</label><input class="in" name="name" required maxlength="40" placeholder="VD: Mai" autocomplete="username"></div>
     <div class="f"><label>Tên thương hiệu / xưởng</label><input class="in" name="brand" maxlength="80" placeholder="VD: Len & Hạt Studio"></div>
-    <div class="f2"><div class="f"><label>Mã PIN (6 chữ số)</label><input class="in pin-in" name="pin" ${NEW_PIN} required></div>
-    <div class="f"><label>Nhập lại PIN</label><input class="in pin-in" name="pin2" ${NEW_PIN} required></div></div>
+    <div class="f2"><div class="f"><label>Mã PIN (≥ 6 ký tự)</label><input class="in pin-in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="32" required></div>
+    <div class="f"><label>Nhập lại PIN</label><input class="in pin-in" name="pin2" type="password" inputmode="numeric" autocomplete="new-password" required></div></div>
     <button class="primary">${ic.check(18)} Tạo nhóm</button>
   </form>`, true);
 }
@@ -942,9 +980,7 @@ async function boot(){
 function fieldMsg(el){
   const v=el.validity, n=el.type==='number';
   if(v.valueMissing) return el.tagName==='SELECT'?'Hãy chọn một mục':/^(rq|iq|stock)$/.test(el.name)?'Hãy nhập số lượng':el.name==='minutes'?'Hãy nhập số phút':n?'Hãy nhập một con số':'Bạn chưa điền ô này';
-  if(v.badInput) return 'Hãy nhập một con số';
-  if(/^pin2?$/.test(el.name) && (v.patternMismatch||v.tooShort)) return 'Mã PIN gồm đúng 6 chữ số';
-  if(v.rangeUnderflow) return 'Nhỏ nhất là '+el.min;
+  if(v.badInput) return 'Hãy nhập một con số';  if(v.rangeUnderflow) return 'Nhỏ nhất là '+el.min;
   if(v.rangeOverflow) return 'Lớn nhất là '+el.max;
   if(v.tooShort) return 'Cần ít nhất '+el.minLength+' ký tự (đang có '+el.value.length+')';
   if(v.tooLong) return 'Tối đa '+el.maxLength+' ký tự';

@@ -24,12 +24,10 @@ async function verifyPin(pin, stored) {
   const got = await scrypt(pin, Buffer.from(salt, 'hex'), 32);
   return crypto.timingSafeEqual(got, Buffer.from(key, 'hex'));
 }
-// PIN mới (tạo nhóm, thêm thành viên, đặt lại, tự đổi) phải đúng 6 chữ số.
-// Đăng nhập không dùng hàm này, nên PIN cũ 4–32 ký tự đặt trước đây vẫn đăng nhập được.
-const PIN_LEN = 6;
 function checkPin(pin) {
   const s = (pin ?? '').toString();
-  if (!new RegExp(`^\\d{${PIN_LEN}}$`).test(s)) throw bad(`Mã PIN phải gồm đúng ${PIN_LEN} chữ số`);
+  if (s.length < 6) throw bad('Mã PIN cần ít nhất 6 ký tự'); // chỉ áp cho PIN đặt mới; PIN cũ ngắn hơn vẫn đăng nhập được
+  if (s.length > 32) throw bad('Mã PIN tối đa 32 ký tự');
   return s;
 }
 function checkName(name) {
