@@ -5,6 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createServer } = require('../server');
+const { hashPin } = require('../auth');
 
 let server, base, dataDir;
 test.before(async () => {
@@ -144,4 +145,13 @@ test('đăng xuất và xóa thành viên làm mất phiên; hoạt động cũ 
   assert.ok(s.logs.some(l => l.type === 'material' && l.user === null)); // giữ hoạt động, bỏ người
   await owner('POST', '/api/auth/logout');
   assert.equal((await owner('GET', '/api/state')).status, 401);
+});
+
+test('PIN cũ 4 số (đặt trước quy định 6 ký tự) vẫn đăng nhập được; PIN mới phải đủ 6 ký tự', async () => {
+  await server.app.sql.query('INSERT INTO users(id,name,role,pin_hash,color,created) VALUES(?,?,?,?,?,?)',
+    ['ucu', 'Cũ', 'member', await hashPin('1357'), 1, Date.now()]);
+  const old = client();
+  assert.equal((await old('POST', '/api/auth/login', { userId: 'ucu', pin: '1357' })).status, 200);
+  assert.equal((await old('PUT', '/api/auth/pin', { current: '1357', pin: '2468' })).status, 400); // PIN mới cần ít nhất 6 ký tự
+  assert.equal((await old('PUT', '/api/auth/pin', { current: '1357', pin: '135790' })).status, 200);
 });

@@ -159,4 +159,4 @@ function createAuth(sql) {
   };
 }
 
-module.exports = { createAuth };
+module.exports = { createAuth, hashPin }; // hashPin: để test tạo tài khoản có PIN kiểu cũ
