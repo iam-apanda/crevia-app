@@ -806,7 +806,7 @@ function openMemberForm(id){
   <div class="lead">${u?'Đặt lại PIN sẽ đăng xuất người này khỏi mọi thiết bị.':'Gửi tên và mã PIN cho người đó để họ đăng nhập trên điện thoại của mình.'}</div>
   <form onsubmit="saveMember(event,'${id||''}')">
     <div class="f"><label>Tên</label><input class="in" name="name" required maxlength="40" value="${esc(u?.name||'')}" placeholder="VD: Linh"></div>
-    <div class="f"><label>${u?'Đặt lại mã PIN (để trống nếu giữ nguyên)':'Mã PIN (ít nhất 4 ký tự)'}</label><input class="in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" maxlength="32" ${u?'':'required'}></div>
+    <div class="f"><label>${u?'Đặt lại mã PIN (để trống nếu giữ nguyên)':'Mã PIN (ít nhất 6 ký tự)'}</label><input class="in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="32" ${u?'':'required'}></div>
     <div class="f"><label>Quyền</label><select class="in" name="role">${['member','owner'].map(r=>`<option value="${r}" ${(u?.role||'member')===r?'selected':''}>${ROLE(r)}${r==='owner'?' — quản lý thành viên':''}</option>`).join('')}</select></div>
     <button class="primary">${ic.check(18)} Lưu</button>
     ${u&&!self?`<button type="button" class="del" onclick="delMember('${u.id}')">Xóa khỏi nhóm</button>`:''}
@@ -820,7 +820,7 @@ function delMember(id){const u=member(id);if(!confirm(`Xóa ${u.name} khỏi nh�
 function openPinForm(){sheet(()=>`<h2>Đổi mã PIN</h2><div class="lead">Các thiết bị khác đang đăng nhập tài khoản này sẽ bị đăng xuất.</div>
   <form onsubmit="savePin(event)">
     <div class="f"><label>Mã PIN hiện tại</label><input class="in" name="current" type="password" inputmode="numeric" autocomplete="current-password" required></div>
-    <div class="f"><label>Mã PIN mới (ít nhất 4 ký tự)</label><input class="in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" maxlength="32" required></div>
+    <div class="f"><label>Mã PIN mới (ít nhất 6 ký tự)</label><input class="in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="32" required></div>
     <div class="f"><label>Nhập lại mã PIN mới</label><input class="in" name="pin2" type="password" inputmode="numeric" autocomplete="new-password" required></div>
     <button class="primary">${ic.check(18)} Đổi mã PIN</button></form>`)}
 async function savePin(e){e.preventDefault();const form=e.target,fd=new FormData(form);
@@ -881,7 +881,7 @@ function renderSetup(){
   <form onsubmit="doSetup(event)">
     <div class="f"><label>Tên của bạn</label><input class="in" name="name" required maxlength="40" placeholder="VD: Mai" autocomplete="username"></div>
     <div class="f"><label>Tên thương hiệu / xưởng</label><input class="in" name="brand" maxlength="80" placeholder="VD: Len & Hạt Studio"></div>
-    <div class="f2"><div class="f"><label>Mã PIN (≥ 4 ký tự)</label><input class="in pin-in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" maxlength="32" required></div>
+    <div class="f2"><div class="f"><label>Mã PIN (≥ 6 ký tự)</label><input class="in pin-in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="32" required></div>
     <div class="f"><label>Nhập lại PIN</label><input class="in pin-in" name="pin2" type="password" inputmode="numeric" autocomplete="new-password" required></div></div>
     <button class="primary">${ic.check(18)} Tạo nhóm</button>
   </form>`, true);
@@ -901,7 +901,7 @@ function renderLogin(){
     <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:14px">${memberAv(pick,'','width:72px;height:72px;font-size:28px')}<b>${esc(pick.name)}</b></div>
     <form onsubmit="doLogin(event)">
       <input type="text" name="username" value="${esc(pick.name)}" autocomplete="username" hidden>
-      <input class="in pin-in" style="text-align:center" name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••" required autofocus>
+      <input class="in pin-in" style="text-align:center" name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••••" required autofocus>
       <button class="primary" style="margin-top:16px">Đăng nhập</button>
       <button type="button" class="ghost" onclick="AUTH.pick=null;renderLogin()">Không phải ${esc(pick.name)}?</button>
     </form>`

@@ -26,7 +26,7 @@ async function verifyPin(pin, stored) {
 }
 function checkPin(pin) {
   const s = (pin ?? '').toString();
-  if (s.length < 4) throw bad('Mã PIN cần ít nhất 4 ký tự');
+  if (s.length < 6) throw bad('Mã PIN cần ít nhất 6 ký tự'); // chỉ áp cho PIN đặt mới; PIN cũ ngắn hơn vẫn đăng nhập được
   if (s.length > 32) throw bad('Mã PIN tối đa 32 ký tự');
   return s;
 }

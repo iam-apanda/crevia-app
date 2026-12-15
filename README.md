@@ -143,7 +143,7 @@ Lần đầu mở app sẽ hiện màn **tạo nhóm**: nhập tên, tên thươ
 
 Mỗi người chọn tên mình rồi nhập mã PIN. Nếu nhóm chỉ có 1 người, app vào thẳng bước nhập PIN.
 
-- **Mã PIN:** từ 4 đến 32 ký tự, có thể là số hoặc chữ.
+- **Mã PIN:** từ 6 đến 32 ký tự, có thể là số hoặc chữ. PIN đặt trước khi đổi quy định (4–5 ký tự) vẫn đăng nhập được; khi đổi PIN thì cần đủ 6 ký tự.
 - **Ghi nhớ đăng nhập:** 30 ngày trên mỗi thiết bị. Bấm **Đăng xuất** trong màn **Giao diện** để thoát sớm.
 - **Sai PIN 5 lần liên tiếp:** khóa đăng nhập 5 phút cho tài khoản đó từ cùng địa chỉ mạng. Số lần sai được lưu trong database nên vẫn giữ khi server khởi động lại.
 
