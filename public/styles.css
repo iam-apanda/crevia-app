@@ -1,6 +1,6 @@
 :root{
   --ink:#A85B67; --p1:#E29AA5; --on1:#FFFFFF; --p2:#F4C6CD; --p3:#FBE3E6; --p4:#FFF6F7;
-  --text:#1C1C1E; --sub:#555555; --muted:#8E8E93; --line:#ECECEF; --bg:#FFFFFF; --field:#F4F4F6;
+  --text:#1C1C1E; --sub:#555555; --muted:#6B6B70; --line:#ECECEF; --bg:#FFFFFF; --field:#F4F4F6;
   --r:18px;
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -31,36 +31,43 @@ svg{display:block}
 .cover{height:150px;position:relative;background:var(--p3);overflow:hidden}
 .cover img{width:100%;height:100%;object-fit:cover}
 .cover .pat{position:absolute;inset:0}
-.cover .cv-btn{position:absolute;top:12px;right:12px;background:var(--bg);backdrop-filter:blur(6px);border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:600;display:flex;gap:6px;align-items:center}
-.profile{padding:0 18px 6px;position:relative}
-.profile .av-wrap{margin-top:-42px;display:flex;justify-content:space-between;align-items:flex-end}
 .avatar{border-radius:50%;overflow:hidden;background:var(--p2);color:var(--ink);display:grid;place-items:center;font-weight:700;flex-shrink:0}
 .avatar img{width:100%;height:100%;object-fit:cover}
-.av-big{width:84px;height:84px;font-size:32px;border:4px solid var(--bg)}
 .brand-name{font-size:23px;font-weight:700;margin-top:10px;color:var(--ink);letter-spacing:-.2px}
-.handle{color:var(--text);font-size:14px;display:flex;gap:8px;align-items:center}
-.handle .tag{background:var(--field);color:var(--muted);font-size:11.5px;padding:2px 8px;border-radius:999px}
-.bio{margin-top:8px;font-size:14.5px}
-.stats{margin-top:10px;color:var(--muted);font-size:13.5px;display:flex;gap:6px;flex-wrap:wrap}
-.stats b{color:var(--text);font-weight:600}
-.row-btns{display:flex;gap:8px;margin:14px 0 4px}
-.btn-out{flex:1;border:1px solid var(--line);border-radius:12px;padding:8px;font-weight:600;font-size:14px;text-align:center}
-.btn-out:active{background:var(--field)}
+.av-big{width:84px;height:84px;font-size:32px;border:4px solid var(--bg)} /* ảnh đại diện shop ở màn đăng nhập */
 
-/* ---------- summary pattern cards ---------- */
-.sum{display:flex;gap:10px;padding:12px 18px 6px;overflow-x:auto;scrollbar-width:none}
-.sum::-webkit-scrollbar{display:none}
-.sum-card{min-width:128px;flex:1;border-radius:20px;padding:12px 14px;background:var(--p3);position:relative;overflow:hidden}
-.sum-card:nth-child(2){background:var(--p2)}
-.sum-card .k{font-size:12px;color:var(--ink);font-weight:500}
-.sum-card .v{font-size:17px;white-space:nowrap;font-weight:700;color:var(--ink);margin-top:2px}
-.sum-card .s{font-size:11.5px;color:var(--muted)}
+/* ---------- trang chủ: phần đầu gọn (~120 px) ---------- */
+.cover.cover-s{height:88px}
+/* avatar đè lên ảnh bìa 28 px; tên và nút nằm hẳn dưới ảnh bìa để luôn đọc được, dù ảnh bìa rối mắt */
+.head{display:flex;align-items:flex-end;gap:12px;padding:0 16px;margin-top:-28px;position:relative}
+.av-mid{width:60px;height:60px;font-size:24px;border:3px solid var(--bg);align-self:flex-start}
+.hd-txt{flex:1;min-width:0;padding-top:32px}
+.head .brand-name{font-size:19px;margin:0;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-sub{font-size:13px;color:var(--muted)}
+.round-btn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--text);display:grid;place-items:center;flex-shrink:0}
+.round-btn:active{background:var(--field)}
+
+/* ---------- "Hôm nay": 3 thẻ phân biệt bằng icon + nền p3 / p2 / p4 ---------- */
+.sec-t{padding:18px 16px 0;font-size:15px;font-weight:700}
+.today{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px 16px 0}
+.tcard{border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:6px;text-align:left;color:var(--text);background:var(--p3);border:1px solid var(--p3);min-width:0}
+.tcard:active{transform:scale(.98)}
+.tcard b{font-size:19px;line-height:1;font-weight:700;white-space:nowrap}
+.tcard span{font-size:12px;line-height:1.3}
+.tcard.t-low svg,.tcard.t-low b{color:var(--ink)}
+.tcard.t-can{background:var(--p2);border-color:var(--p2)}
+.tcard.t-spend{background:var(--p4);border-color:var(--p3)}
+/* 3 thao tác nhanh — nút chính nền ink (chữ trắng trên p1 nhạt không đủ tương phản) */
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px 16px 0}
+.quick button{height:48px;border-radius:14px;border:1px solid var(--line);background:var(--bg);font-size:13px;font-weight:600;white-space:nowrap}
+.quick button:active{background:var(--field)}
+.quick .q-main,.quick .q-main:active{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 
 /* ---------- tabs (threads-like) ---------- */
-.tabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:4}
+.tabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:4;margin-top:12px}
 .tab{flex:1;padding:12px 0;font-weight:600;font-size:14.5px;color:var(--muted);position:relative}
 .tab.on{color:var(--text)}
-.tab.on:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1.5px;background:var(--text)}
+.tab.on:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--ink)}
 
 /* ---------- feed posts ---------- */
 .post{display:flex;gap:12px;padding:14px 16px 6px;border-bottom:1px solid var(--line)}
@@ -99,7 +106,8 @@ svg{display:block}
 .chips{display:flex;gap:8px;padding:10px 16px;overflow-x:auto;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13.5px;font-weight:500;white-space:nowrap}
-.chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.chip.warn-chip:not(.on){background:var(--p4);border-color:var(--p2);color:var(--ink);font-weight:600}
 .item{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);width:100%;text-align:left}
 .item:active{background:var(--field)}
 .thumb{width:52px;height:52px;border-radius:14px;overflow:hidden;flex-shrink:0}
@@ -107,9 +115,9 @@ svg{display:block}
 .item .mid{flex:1;min-width:0}
 .item .nm{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .sub{color:var(--muted);font-size:13px;display:flex;gap:4px;align-items:center;white-space:nowrap;overflow:hidden}
-.bar{height:5px;background:var(--field);border-radius:4px;margin-top:6px;overflow:hidden}
+.bar{height:6px;background:var(--field);border-radius:4px;margin-top:6px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--p1);border-radius:4px}
-.bar.low i{background:var(--ink)}
+.bar.low i{background:repeating-linear-gradient(-45deg,var(--ink) 0 4px,var(--p1) 4px 8px)}
 .qty{text-align:right;flex-shrink:0}
 .qty b{font-size:16px;font-weight:700;color:var(--ink)}
 .qty div{font-size:12px;color:var(--muted)}
@@ -135,10 +143,10 @@ svg{display:block}
 /* ---------- bottom nav ---------- */
 .nav{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));height:64px;background:var(--bg);border-radius:24px;box-shadow:0 6px 24px -6px rgba(0,0,0,.16),0 1px 3px rgba(0,0,0,.06);display:flex;justify-content:space-around;align-items:center;z-index:20}
 .nav button{width:62px;height:52px;display:grid;place-items:center;color:var(--muted);border-radius:14px;position:relative}
-.nav button.on{color:var(--text)}
+.nav button.on{color:var(--ink)}
 .nav button .lb{font-size:10px;font-weight:600;margin-top:-6px}
-.nav .plus{background:var(--field);color:var(--muted);width:56px;height:44px;border-radius:14px}
-.nav .plus:active{background:var(--p3);color:var(--ink)}
+.nav .plus{background:var(--p3);color:var(--ink);width:56px;height:44px;border-radius:14px}
+.nav .plus:active{background:var(--p2)}
 
 /* ---------- detail page ---------- */
 .page{position:absolute;inset:0;background:var(--bg);z-index:30;overflow-y:auto;scrollbar-width:none}
@@ -309,8 +317,6 @@ a.ghost{color:var(--text)}
 .who-btn:active{background:var(--p4)}
 .who-btn span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pin-in{font-size:22px;letter-spacing:6px}
-.me-chip{position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:6px;background:var(--bg);backdrop-filter:blur(6px);border-radius:999px;padding:3px 12px 3px 3px;font-size:12.5px;font-weight:600}
-.me-chip .avatar{width:24px;height:24px;font-size:11px}
 .mrow{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
 .mrow .avatar{width:40px;height:40px;font-size:16px}
 
@@ -332,7 +338,7 @@ html.fest-xmas body{background:var(--p1)}
 .fest-xmas .tabs:after{bottom:-5px}
 .fest-xmas .sheet:before{top:0;border-radius:26px 26px 0 0}
 .fest-xmas .primary,.fest-xmas .go{outline:1.5px dashed var(--on1);outline-offset:-6px}
-.fest-xmas .av-big{border-color:var(--bg);box-shadow:0 0 0 3px var(--ink)}
+.fest-xmas .av-mid,.fest-xmas .av-big{border-color:var(--bg);box-shadow:0 0 0 3px var(--ink)}
 .fest-xmas .pcard,.fest-xmas .box{border:1.5px dashed var(--ink)}
 .fest-xmas .brand-name:after{content:" ❄";color:var(--p1);font-size:.8em}
 .fest-xmas .scrim{background:rgba(86,36,0,.35)} /* Hot Cacao #562400 */
@@ -342,6 +348,43 @@ html.fest-xmas body{background:var(--p1)}
 .f label.upl-b,.upl-b{display:inline-flex;align-items:center;gap:6px;margin:0;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;background:var(--bg);color:var(--ink);border:1px solid var(--p2);cursor:pointer}
 .upl-b:active{background:var(--p3)}
 .toast{white-space:normal;width:max-content;max-width:calc(100% - 32px);text-align:center;line-height:1.4;border-radius:18px}
+
+/* ---------- kho nguyên liệu: danh sách nhóm + lưới ảnh ---------- */
+.kho-top{border-bottom:0;padding:12px 12px 10px 16px;gap:8px}
+.kt{flex:1;min-width:0}
+.kho-top .kt h1{font-size:20px;line-height:1.2}
+.kt-sub{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kt-sub b{color:var(--ink)}
+.vtog{display:flex;background:var(--field);border-radius:12px;padding:3px;flex-shrink:0}
+.vtog button{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:var(--muted)}
+.vtog button.on{background:var(--bg);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.add-btn{width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;flex-shrink:0}
+.add-btn:active{transform:scale(.95)}
+.kho-top+.search{margin-top:2px}
+.grp{padding:8px 16px 2px;font-size:13px;font-weight:700;color:var(--muted)}
+.grp.low{color:var(--ink)}
+.item.mat{padding:0 16px 0 0;gap:8px}
+.item.mat:active{background:none}
+.mat-main{flex:1;min-width:0;display:flex;gap:12px;align-items:center;padding:10px 0 10px 16px;text-align:left}
+.mat-main:active{background:var(--field)}
+.mat .thumb{width:48px;height:48px}
+.mat .sub{font-size:12.5px}
+.mat .qty b{color:var(--text)}
+.low-badge{display:inline-flex;align-items:center;gap:4px;margin-top:3px;font-size:12px;font-weight:600;color:var(--ink);background:var(--p4);border:1px solid var(--p2);border-radius:999px;padding:1px 8px;max-width:100%;white-space:nowrap;overflow:hidden}
+.low-badge svg{flex-shrink:0}
+.buy-btn{flex-shrink:0;height:36px;border-radius:999px;border:1px solid var(--p2);background:var(--bg);color:var(--ink);font-size:12.5px;font-weight:600;padding:0 12px}
+.buy-btn:active{background:var(--p3)}
+.mgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:4px 16px 16px}
+.mcard{border:1px solid var(--line);border-radius:20px;padding:8px 8px 10px;display:flex;flex-direction:column;gap:6px;text-align:left;min-width:0}
+.mcard:active{background:var(--field)}
+.mcard .mimg{height:110px;border-radius:14px;overflow:hidden;position:relative}
+.mcard .mimg img{width:100%;height:100%;object-fit:cover}
+.mcard .nm{font-size:14px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcard .st{font-size:12px;color:var(--muted)}
+.mcard .st b{font-size:17px;color:var(--text)}
+.low-tag{position:absolute;top:8px;left:8px;background:var(--ink);color:var(--bg);font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px}
+.fest-xmas .mcard{border:1.5px dashed var(--ink)}
+
 
 /* Báo lỗi ô nhập: chỉ dùng màu của theme (ink + p3), cùng kiểu chữ và bo góc của app */
 .in.bad{border-color:var(--ink)}
