@@ -214,6 +214,7 @@ Hiện có:
 | Dịp | Thời gian | Mã màu |
 |---|---|---|
 | 🎄 Giáng sinh | 1/12 – 31/12 | Marshmallow #FFFBE9 · Ribbon #8F0500 · Garland #044529 · Sugar Cookie #FFECC5 · Hot Cacao #562400 |
+| 🧧 Tết | 21 ngày trước mùng 1 đến rằm tháng Giêng (2027: 16/1 – 20/2) | Gạo Nếp #FFFAF5 · Phấn Đào #FDE6E0 · Hoa Đào #F7BFC0 · Vàng Mai #F5B52E · Đỏ Lì Xì #B3182B · Lá Dong #6F9150 · Vỏ Quế #5A2A20 |
 
 Giao diện lễ hội là một bộ giao diện riêng, không chỉ đổi màu. Với Giáng sinh:
 
@@ -221,22 +222,28 @@ Giao diện lễ hội là một bộ giao diện riêng, không chỉ đổi m�
 - **Cover vẽ riêng:** trời Garland có tuyết rơi, dây cờ đỏ trắng, trăng, đồi tuyết, cây thông.
 - **Trang trí:** lời chúc "✦ Giáng sinh an lành", bông tuyết cạnh tên thương hiệu, viền kẹo gậy dưới thanh tab, nút có đường khâu như ruy băng.
 
+Với Tết:
+
+- **4 hình nền, tự đổi theo ngày:** *Vườn mai cuối năm* (đến 29 hoặc 28 Tết), *Đêm giao thừa* (ngày cuối năm), *Sớm mùng Một* (mùng 1 – 3), *Khéo tay đầu xuân* (từ mùng 4).
+- **Trang trí:** nút đỏ viền vàng như phong bao, dải lụa 3 lớp dưới thanh tab, bông mai cạnh tên thương hiệu.
+- **Ngày Tết:** nằm trong `TET_DAYS` ở [public/tet.js](public/tet.js), đã có đến năm 2036. Hết bảng thì thêm năm mới vào đó.
+
 Ảnh bìa và ảnh đại diện nhóm đã tải lên vẫn giữ nguyên trong dịp lễ.
 
 **Đổi ngày hoặc thêm dịp lễ mới:** sửa danh sách `FESTIVALS` ở đầu [public/app.js](public/app.js). Ví dụ:
 
 ```js
-{id:'tet', name:'Tết', greet:'Chúc mừng năm mới', emoji:'🧧', from:[1,20], to:[2,5], mood:'...',
+{id:'trungthu', name:'Trung thu', greet:'Trung thu đoàn viên', emoji:'🏮', from:[9,10], to:[9,20], mood:'...',
  colors:['#...', ...],            // mã màu gốc của bảng lễ hội
- cls:'fest-tet',                  // class trang trí riêng (viết CSS trong styles.css)
- cover:()=>tetCover(),            // hàm vẽ cover riêng (không có thì dùng cover pattern thường)
+ cls:'fest-trungthu',             // class trang trí riêng (viết CSS trong styles.css)
+ cover:()=>trungthuCover(),       // hàm vẽ cover riêng (không có thì dùng cover pattern thường)
  ink:'#...', p1:'#...', on1:'#...', p2:'#...', p3:'#...', p4:'#...',
  base:{bg:'#...', text:'#...', sub:'#...', muted:'#...', line:'#...', field:'#...'}},
 ```
 
 - `from`/`to` là `[tháng, ngày]`. Khoảng ngày có thể vắt qua năm mới, ví dụ `from:[12,25], to:[1,5]`.
 - Nếu một vai trò màu dùng mã không có trong `colors`, console trình duyệt sẽ báo `Theme …: … không có trong bảng màu`.
-- Mã Tết ở ví dụ trên chỉ là minh họa; ngày Tết âm lịch đổi theo từng năm.
+- Dịp lễ theo âm lịch đổi ngày mỗi năm: thêm hàm `when(ngày)` trả về đúng/sai, xem cách làm của `TET_FEST` trong `public/tet.js`.
 
 ## Dữ liệu và sao lưu
 
@@ -279,7 +286,7 @@ lib/sql.js       kết nối Postgres: Supabase (thư viện postgres) hoặc PG
 lib/images.js    lưu ảnh: Supabase Storage hoặc thư mục data/uploads
 scripts/         import-sqlite.js: chuyển dữ liệu từ bản cũ (SQLite)
 vercel.json      cấu hình Vercel: thư mục tĩnh public/, vùng Singapore, chuyển /api/* về api/index.js
-public/          giao diện: index.html, styles.css, app.js (vanilla JS, không cần build), brand.js (logo CREVIA vẽ theo màu theme), icon PNG/SVG
+public/          giao diện: index.html, styles.css, app.js (vanilla JS, không cần build), brand.js (logo CREVIA vẽ theo màu theme), tet.js (giao diện Tết), icon PNG/SVG
 test/            test API và đăng nhập (npm test)
 demo/            bản demo UI/UX ban đầu (chỉ để tham khảo, vẫn dùng bảng màu cũ)
 ```
