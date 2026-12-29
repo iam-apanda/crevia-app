@@ -5,6 +5,10 @@ const { openSql } = require('./lib/sql');
 const { openImages } = require('./lib/images');
 const { openStore, migrate, HttpError } = require('./db');
 const { createAuth } = require('./auth');
+const crypto = require('crypto');
+const { createInsight } = require('./lib/insight');
+const { createApify } = require('./lib/insight/apify');
+const { createAi } = require('./lib/insight/claude');
 
 const MAX_BODY = 4 * 1024 * 1024; // Vercel giới hạn 4.5MB mỗi request; ảnh đã được thu nhỏ ở điện thoại
 const COOKIE = 'knl_sid';
@@ -19,6 +23,18 @@ async function createApp(opts = {}) {
   const images = openImages({ dir: opts.uploadsDir });
   const store = openStore(sql, images);
   const auth = createAuth(sql);
+
+  // Crevia Insight: nhận danh sách sản phẩm của Crevia qua adapter, không đọc thẳng các bảng khác
+  const HOOK_SECRET = process.env.INSIGHT_HOOK_SECRET || '';
+  const PUBLIC_URL = (process.env.INSIGHT_PUBLIC_URL || '').replace(/\/$/, '');
+  const insight = createInsight({ sql, apify: opts.apify || createApify(), ai: opts.ai || createAi(),
+    products: () => sql.query('SELECT id, name, category, style, keywords, price FROM products ORDER BY created'),
+    monthlyUsd: Number(process.env.INSIGHT_MONTHLY_USD) || 5,
+    hookUrl: HOOK_SECRET && PUBLIC_URL ? id => `${PUBLIC_URL}/api/insight/hook?s=${encodeURIComponent(id)}&k=${encodeURIComponent(HOOK_SECRET)}` : null });
+  await insight.migrate(); step('bảng Insight xong');
+  const sameSecret = k => HOOK_SECRET && typeof k === 'string' && k.length === HOOK_SECRET.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(HOOK_SECRET));
+  const ownerOnly = ctx => { if (ctx.user?.role !== 'owner') throw new HttpError(403, 'Chỉ chủ xưởng mới chạy lượt quét (tốn phí)'); };
+  const timeLeft = t0 => () => 55_000 - (Date.now() - t0); // Vercel cho tối đa 60 giây mỗi request
 
   const cookie = (ctx, value, maxAge) => ctx.headers['Set-Cookie'] =
     `${COOKIE}=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${ctx.https ? '; Secure' : ''}`;
@@ -85,6 +101,26 @@ async function createApp(opts = {}) {
 
     ['PUT', '/api/plan', (p, b, ctx, st) => st.setPlan(b.plan ?? null)],
     ['POST', '/api/plan/done', (p, b, ctx, st) => st.planDone(Number(b.day), Number(b.idx))],
+
+    /* ---- Crevia Insight: quét social → phân tích → ý tưởng → lịch đăng ---- */
+    ['GET', '/api/insight', () => insight.list()],
+    ['POST', '/api/insight/plan', (p, b, ctx) => { ownerOnly(ctx); return insight.plan(b); }],
+    ['POST', '/api/insight/searches', (p, b, ctx) => { ownerOnly(ctx); return insight.start(b, ctx.user.id); }],
+    ['GET', '/api/insight/searches/:id', p => insight.get(p.id)],
+    ['POST', '/api/insight/searches/:id/advance', (p, b, ctx) => insight.advance(p.id, { timeLeft: timeLeft(ctx.t0) })],
+    ['DELETE', '/api/insight/searches/:id', (p, b, ctx) => { ownerOnly(ctx); return insight.remove(p.id); }],
+    // Apify gọi vào đây khi một lượt chạy xong. Không cần đăng nhập nhưng phải đúng mã bí mật.
+    ['POST', '/api/insight/hook', async (p, b, ctx) => {
+      if (!sameSecret(ctx.query.get('k'))) throw new HttpError(403, 'Sai mã');
+      await insight.advance(String(ctx.query.get('s') || ''), { timeLeft: timeLeft(ctx.t0) }).catch(() => {});
+    }, PUBLIC_ROUTE],
+    ['GET', '/api/insight/ideas', (p, b, ctx) => insight.ideas({ status: ctx.query.get('status') || undefined })],
+    ['POST', '/api/insight/ideas', (p, b) => insight.createIdea(b)],
+    ['PUT', '/api/insight/ideas/:id', (p, b) => insight.updateIdea(p.id, b)],
+    ['DELETE', '/api/insight/ideas/:id', p => insight.deleteIdea(p.id)],
+    ['POST', '/api/insight/schedule', (p, b) => insight.autoSchedule(b)],
+    ['GET', '/api/insight/shops', () => insight.shops()],
+    ['PUT', '/api/insight/shops/:platform/:handle', (p, b) => insight.followShop(p.platform, p.handle, b.followed)],
   ].map(([m, pat, fn, isPublic = false]) => {
     const keys = [];
     const re = new RegExp('^' + pat.replace(/:(\w+)/g, (_, k) => (keys.push(k), '([^/]+)')) + '$');
@@ -133,7 +169,7 @@ async function createApp(opts = {}) {
     const isUpload = /^\/(api\/)?uploads\//.test(p);
     if (!p.startsWith('/api/') && !isUpload) return false;
     const token = cookieToken(req);
-    const ctx = { token, user: null, ip: clientIp(req), headers: {},
+    const ctx = { token, user: null, ip: clientIp(req), headers: {}, query: url.searchParams, t0: Date.now(),
       https: req.headers['x-forwarded-proto'] === 'https' || !!req.socket?.encrypted,
       host: (process.env.VERCEL && req.headers['x-forwarded-host']) || req.headers.host };
     try {
@@ -161,7 +197,8 @@ async function createApp(opts = {}) {
       }
       return send(res, 404, { error: 'API không tồn tại' }), true;
     } catch (e) {
-      const status = e instanceof HttpError ? e.status : 500;
+      // Lỗi từ Crevia Insight mang sẵn mã (400/404/502/503…); lỗi khác là lỗi máy chủ
+      const status = e instanceof HttpError ? e.status : Number.isInteger(e.status) && e.status >= 400 && e.status < 600 ? e.status : 500;
       if (status === 500) console.error(e);
       if (status === 401 && ctx.token && !ctx.user) clearSession(ctx);
       const msg = status === 500 ? 'Lỗi máy chủ, thử lại sau' : e.message;
@@ -169,7 +206,7 @@ async function createApp(opts = {}) {
     }
   }
 
-  return { handle, sql, images, close: () => sql.close() };
+  return { handle, sql, images, insight, close: () => sql.close() };
 }
 
 module.exports = { createApp };

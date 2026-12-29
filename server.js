@@ -12,13 +12,15 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const PUBLIC = path.join(__dirname, 'public');
 
 // dataDir: nơi lưu dữ liệu khi không dùng Supabase. pgPath: 'memory://' để test.
-async function createServer({ dataDir = process.env.DATA_DIR || path.join(__dirname, 'data'), pgPath } = {}) {
+// apify/ai: bản giả cho test Crevia Insight (bỏ trống = gọi Apify/Claude thật nếu có khóa)
+async function createServer({ dataDir = process.env.DATA_DIR || path.join(__dirname, 'data'), pgPath, apify, ai } = {}) {
   const cloudDb = !!(process.env.DATABASE_URL || process.env.POSTGRES_URL) && !pgPath;
   const cloudImages = !!process.env.SUPABASE_URL && cloudDb;
   fs.mkdirSync(dataDir, { recursive: true });
   const app = await createApp({
     pgPath: cloudDb ? undefined : pgPath || path.join(dataDir, 'pg'),
     uploadsDir: cloudImages ? undefined : path.join(dataDir, 'uploads'),
+    apify, ai,
   });
 
   const server = http.createServer(async (req, res) => {

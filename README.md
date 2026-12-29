@@ -83,6 +83,24 @@ Cần Node.js 22 trở lên.
 - **Gói miễn phí của Supabase:** project có thể bị tạm dừng nếu lâu không dùng. Mở dashboard Supabase để bật lại.
 - **Kích thước gửi lên:** mỗi lần gửi tối đa khoảng 4 MB, giới hạn của Vercel. Ảnh đã được thu nhỏ trên điện thoại trước khi gửi nên đủ dùng.
 
+#### Bật Crevia Insight (tab Xu hướng)
+
+Tab **Xu hướng** cần thêm 2 khóa trong **Vercel → Settings → Environment Variables**, rồi triển khai lại. Chưa có khóa thì tab vẫn mở được nhưng chưa quét được.
+
+| Biến | Bắt buộc | Lấy ở đâu / ý nghĩa |
+|---|---|---|
+| `APIFY_TOKEN` | Có | apify.com → **Settings → API & Integrations** → Personal API token. Dùng để lấy bài đăng công khai trên TikTok, Instagram. |
+| `ANTHROPIC_API_KEY` | Có | platform.claude.com → **API Keys**. Dùng để gợi ý từ khóa và phân tích. |
+| `INSIGHT_MONTHLY_USD` | Không | Giới hạn chi phí Apify mỗi tháng (USD), mặc định `5`. App chặn lượt quét làm vượt mức này. |
+| `INSIGHT_PUBLIC_URL` + `INSIGHT_HOOK_SECRET` | Không | Địa chỉ app (VD `https://crevia-app.vercel.app`) và một chuỗi ngẫu nhiên dài. Có 2 biến này thì Apify báo về ngay khi quét xong, kết quả chạy tiếp cả khi bạn đã đóng app. Không có thì kết quả chạy tiếp khi bạn mở lại trang lượt quét. |
+| `INSIGHT_MODEL` | Không | Model Claude dùng để phân tích, mặc định `claude-opus-5-6`. |
+
+**Lưu ý:**
+- **Khóa bí mật:** giống khóa Supabase, chỉ đặt trong biến môi trường của Vercel. Không đưa vào code hay gửi qua chat.
+- **Thời gian chạy:** `vercel.json` cho mỗi request tối đa 60 giây (bước phân tích cần khoảng 30–50 giây).
+- **Lưu trữ dữ liệu bên Anthropic:** model mặc định `claude-opus-5-6` yêu cầu tài khoản API để chế độ lưu dữ liệu 30 ngày (mặc định của tài khoản thường). Nếu tài khoản bật "không lưu dữ liệu" (zero data retention), đặt `INSIGHT_MODEL=claude-opus-5-5`.
+- **Chi phí ước tính (giá Apify gói Free, 12/2026):** một lượt quét "Nhanh" với 5 từ khóa trên TikTok + Instagram khoảng $0.5–1. App cho xem từ khóa và chi phí trước khi chạy. Phần phân tích bằng Claude tính phí riêng theo tài khoản Anthropic.
+
 #### Chuyển dữ liệu từ bản cũ trên máy
 
 Nếu đã dùng bản cũ (file `data/app.db`), chạy một lần để chuyển dữ liệu, ảnh và tài khoản (giữ nguyên PIN):
@@ -273,6 +291,15 @@ Với Tết:
   - 4 kiểu ưu tiên: Cân bằng, Lãi cao, Món quen tay, Dọn kho.
   - App chia lịch theo ngày, báo nguyên liệu nên mua thêm và món sắp làm được. Bấm "Xong 1" để trừ kho.
 - **Giao diện và nhóm:** ảnh bìa, ảnh đại diện tròn, tên thương hiệu, 6 bảng màu, giao diện lễ hội, quản lý thành viên.
+- **Xu hướng (Crevia Insight):**
+  - Quét bài đăng công khai trên TikTok và Instagram theo 4 cách: theo sản phẩm (dùng hồ sơ dòng hàng, phong cách, từ khóa), theo mô tả tự do, theo shop đang theo dõi, theo dịp lễ sắp tới (Tết, Valentine, 8/3, 20/10…).
+  - Trước khi quét: Claude gợi ý từ khóa, bạn sửa lại được, app báo chi phí ước tính và ngân sách còn lại trong tháng.
+  - Sau khi quét: phát hiện có số liệu (mẫu mã, cách mở đầu, nhu cầu trong bình luận, tín hiệu quà tặng, khoảng trống), link bài làm ví dụ, shop đáng tham khảo được chấm điểm A/B/C.
+  - Ý tưởng nội dung: lý do, hướng mở đầu, các ý chính theo cảnh, hướng viết caption. Đây là gợi ý để chủ shop tự hoàn thiện kịch bản.
+  - Lịch đăng theo tuần: chọn ý tưởng, tự xếp 2–5 bài/tuần, theo dõi trạng thái Đã chọn → Đã quay → Đã đăng.
+  - Quyền: chỉ chủ xưởng chạy được lượt quét (vì tốn phí). Thành viên xem kết quả và cập nhật ý tưởng.
+  - Dữ liệu: chỉ lấy nội dung công khai. Bình luận chỉ lưu nội dung và lượt thích, không lưu tên người bình luận.
+  - Threads, Facebook, Pinterest, Xiaohongshu sẽ làm ở giai đoạn sau.
 
 ## Cấu trúc
 
@@ -284,9 +311,12 @@ auth.js          tài khoản, mã PIN (scrypt), phiên đăng nhập, khóa khi
 db.js            schema Postgres, kiểm tra dữ liệu, nghiệp vụ kho (transaction)
 lib/sql.js       kết nối Postgres: Supabase (thư viện postgres) hoặc PGlite trên máy
 lib/images.js    lưu ảnh: Supabase Storage hoặc thư mục data/uploads
+lib/insight/     Crevia Insight, tách riêng khỏi phần kho để sau này dùng độc lập:
+                   index.js (bảng, các bước quét, ý tưởng, lịch), platforms.js (TikTok/Instagram trên Apify, đơn giá),
+                   apify.js, claude.js (gợi ý từ khóa + phân tích, trả JSON theo schema), metrics.js (chấm điểm shop), seasons.js (dịp lễ)
 scripts/         import-sqlite.js: chuyển dữ liệu từ bản cũ (SQLite)
 vercel.json      cấu hình Vercel: thư mục tĩnh public/, vùng Singapore, chuyển /api/* về api/index.js
-public/          giao diện: index.html, styles.css, app.js (vanilla JS, không cần build), brand.js (logo CREVIA vẽ theo màu theme), tet.js (giao diện Tết), icon PNG/SVG
+public/          giao diện: index.html, styles.css, app.js (vanilla JS, không cần build), insight.js (tab Xu hướng), brand.js (logo CREVIA vẽ theo màu theme), tet.js (giao diện Tết), icon PNG/SVG
 test/            test API và đăng nhập (npm test)
 demo/            bản demo UI/UX ban đầu (chỉ để tham khảo, vẫn dùng bảng màu cũ)
 ```
@@ -297,4 +327,4 @@ demo/            bản demo UI/UX ban đầu (chỉ để tham khảo, vẫn dù
 npm test
 ```
 
-Test chạy trên Postgres trong bộ nhớ (PGlite), không cần mạng hay Supabase.
+Test chạy trên Postgres trong bộ nhớ (PGlite), không cần mạng hay Supabase. Test của Crevia Insight dùng Apify và Claude giả, nên không tốn phí.

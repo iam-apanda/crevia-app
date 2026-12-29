@@ -21,6 +21,10 @@ CREATE TABLE IF NOT EXISTS materials (
 CREATE TABLE IF NOT EXISTS products (
   id text PRIMARY KEY, name text NOT NULL, emoji text NOT NULL DEFAULT '🎁', minutes integer NOT NULL DEFAULT 0,
   price double precision NOT NULL DEFAULT 0, photo text, created double precision NOT NULL);
+-- Hồ sơ sản phẩm cho Crevia Insight: dòng hàng, phong cách, từ khóa (cột thêm sau, nên dùng ADD COLUMN IF NOT EXISTS)
+ALTER TABLE products ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT '';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS style text NOT NULL DEFAULT '';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS keywords text NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS recipe_items (
   product_id text NOT NULL REFERENCES products(id) ON DELETE CASCADE,
   material_id text NOT NULL REFERENCES materials(id) ON DELETE CASCADE,
@@ -146,6 +150,7 @@ function openStore(sql, images) {
         stores: stores.map(o => ({ ...o })),
         materials: mats.map(m => ({ id: m.id, name: m.name, emoji: m.emoji, unit: m.unit, stock: m.stock, min: m.min, price: m.price, store: m.store_id, photo: m.photo })),
         products: prods.map(p => ({ id: p.id, name: p.name, emoji: p.emoji, minutes: p.minutes, price: p.price, photo: p.photo,
+          category: p.category, style: p.style, keywords: p.keywords,
           recipe: recipes.filter(r => r.product_id === p.id).map(r => ({ m: r.material_id, q: r.qty })) })),
         receipts: receipts.map(r => ({ id: r.id, store: r.store_id, date: r.date, photo: r.photo, total: r.total, note: r.note,
           items: ritems.filter(i => i.receipt_id === r.id).map(i => ({ m: i.material_id, q: i.qty, p: i.price })) })),
@@ -237,7 +242,8 @@ function openStore(sql, images) {
         if (seen.has(r.m)) throw bad('Một nguyên liệu bị chọn 2 lần trong công thức'); seen.add(r.m);
       }
       return { name: str(b.name, 'tên thành phẩm', { required: true }), minutes: Math.round(numv(b.minutes, 'thời gian')),
-        price: numv(b.price, 'giá bán'), emoji: str(b.emoji, 'biểu tượng', { max: 8 }) || '🎁', recipe };
+        price: numv(b.price, 'giá bán'), emoji: str(b.emoji, 'biểu tượng', { max: 8 }) || '🎁', recipe,
+        category: str(b.category, 'dòng hàng', { max: 80 }), style: str(b.style, 'phong cách', { max: 200 }), keywords: str(b.keywords, 'từ khóa', { max: 500 }) };
     }
     const writeRecipe = async (db, id, recipe) => {
       await db.query('DELETE FROM recipe_items WHERE product_id=?', [id]);
@@ -245,15 +251,17 @@ function openStore(sql, images) {
     };
     const createProduct = b => write(async (db, junk) => {
       const f = await productFields(db, b), id = uid('p');
-      await db.query('INSERT INTO products(id,name,emoji,minutes,price,photo,created) VALUES(?,?,?,?,?,?,?)',
-        [id, f.name, f.emoji, f.minutes, f.price, await storeImage(b.photo, null, junk), Date.now()]);
+      await db.query('INSERT INTO products(id,name,emoji,minutes,price,photo,created,category,style,keywords) VALUES(?,?,?,?,?,?,?,?,?,?)',
+        [id, f.name, f.emoji, f.minutes, f.price, await storeImage(b.photo, null, junk), Date.now(), f.category, f.style, f.keywords]);
       await writeRecipe(db, id, f.recipe); await addLog(db, 'product', id);
       return { id };
     });
     const updateProduct = (id, b) => write(async (db, junk) => {
       const old = await one(db, 'SELECT * FROM products WHERE id=?', [id]); if (!old) throw notFound('thành phẩm');
-      const f = await productFields(db, { emoji: old.emoji, ...b });
-      await db.query('UPDATE products SET name=?,emoji=?,minutes=?,price=?,photo=? WHERE id=?', [f.name, f.emoji, f.minutes, f.price, await storeImage(b.photo, old.photo, junk), id]);
+      // Form cũ không gửi hồ sơ Insight: giữ nguyên giá trị đang có
+      const f = await productFields(db, { emoji: old.emoji, category: old.category, style: old.style, keywords: old.keywords, ...b });
+      await db.query('UPDATE products SET name=?,emoji=?,minutes=?,price=?,photo=?,category=?,style=?,keywords=? WHERE id=?',
+        [f.name, f.emoji, f.minutes, f.price, await storeImage(b.photo, old.photo, junk), f.category, f.style, f.keywords, id]);
       await writeRecipe(db, id, f.recipe);
       return { id };
     });
