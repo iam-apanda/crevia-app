@@ -38,6 +38,7 @@ const FESTIVALS = [
    colors:Object.values(XMAS), cls:'fest-xmas', cover:()=>xmasCover(),
    ink:XMAS.ribbon, p1:XMAS.garland, on1:XMAS.marshmallow, p2:XMAS.cookie, p3:XMAS.cookie, p4:XMAS.marshmallow,
    base:{bg:XMAS.marshmallow, text:XMAS.cacao, sub:XMAS.cacao, muted:XMAS.cacao, line:XMAS.cookie, field:XMAS.cookie}},
+  TET_FEST, // Tết: ngày, màu và 4 hình nền nằm trong tet.js, nạp trước app.js
 ];
 // muted #6B6B70: chữ phụ trên nền trắng đạt 5,3:1 (#8E8E93 cũ chỉ 3,3:1)
 const BASE = {bg:WHITE, text:TEXT, sub:'#555555', muted:'#6B6B70', line:'#ECECEF', field:'#F4F4F6'};
@@ -49,7 +50,7 @@ const BASE = {bg:WHITE, text:TEXT, sub:'#555555', muted:'#6B6B70', line:'#ECECEF
 function activeFestival(d=new Date()){
   if(S?.profile?.festival===false || AUTH?.brand?.festival===false) return null;
   const md=(d.getMonth()+1)*100+d.getDate();
-  return FESTIVALS.find(f=>{const a=f.from[0]*100+f.from[1], b=f.to[0]*100+f.to[1]; return a<=b ? md>=a&&md<=b : md>=a||md<=b;}) || null;
+  return FESTIVALS.find(f=>{if(f.when) return f.when(d); const a=f.from[0]*100+f.from[1], b=f.to[0]*100+f.to[1]; return a<=b ? md>=a&&md<=b : md>=a||md<=b;}) || null;
 }
 const fmtMD = ([m,d]) => `${d}/${m}`;
 const DAY = 864e5;
@@ -170,7 +171,7 @@ function applyTheme(t=S.profile.theme){
   ['p1','p2','p3','p4','on1'].forEach(k=>r.setProperty('--'+k,P[k]));
   Object.entries(F?.base||BASE).forEach(([k,v])=>r.setProperty('--'+k,v));
   const html=document.documentElement; FESTIVALS.forEach(f=>html.classList.toggle(f.cls,f===F));
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content',F?F.p1:P.p4);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content',F?F.bar||F.p1:P.p4);
 }
 /* Cover Giáng sinh — chỉ 5 màu: trời Garland, tuyết Marshmallow rơi, dây cờ Ribbon, đồi tuyết, thông, trăng Sugar Cookie */
 function xmasCover(){
