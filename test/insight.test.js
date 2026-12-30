@@ -203,6 +203,32 @@ test('ý tưởng: chọn, xếp lịch tự động, đổi trạng thái đế
   await ok('DELETE', `/api/insight/ideas/${own.id}`);
 });
 
+test('bài mẫu có mức nổi bật so với shop; ý tưởng lưu cảnh đã quay, số liệu bài đăng và đơn gắn với bài', async () => {
+  const s = await ok('GET', `/api/insight/searches/${searchId}`);
+  assert.equal(s.top.length, 5);
+  assert.ok(s.top.every(p => 'x' in p && p.posted > 0));
+  assert.ok(s.top.every(p => p.x === null), 'shop dưới 3 bài thì chưa so được');
+  const a = s.ideas[0];
+  let d = await ok('PUT', `/api/insight/ideas/${a.id}`, { shots: [2, 0, 0, 99, 'x'] });
+  assert.deepEqual(d.shots, [0, 2]);
+  d = await ok('PUT', `/api/insight/ideas/${a.id}`, { beats: [...d.beats, 'Cảnh kết: giá và cách đặt'] });
+  assert.equal(d.beats.length, 4); assert.deepEqual(d.shots, [0, 2]);
+  d = await ok('PUT', `/api/insight/ideas/${a.id}`, { stats: { views: '4200', likes: 310, saves: '', comments: 12 } });
+  assert.deepEqual({ ...d.stats, at: undefined }, { views: 4200, likes: 310, comments: 12, at: undefined });
+  assert.ok(d.stats.at > 0);
+  assert.equal((await call('PUT', `/api/insight/ideas/${a.id}`, { stats: { views: -1 } })).status, 400);
+  assert.equal((await call('PUT', `/api/insight/ideas/${a.id}`, { shots: 'abc' })).status, 400);
+  // bài đã đăng hiện trong Bán hàng để gắn đơn
+  const st = await ok('GET', '/api/state');
+  assert.ok(st.posts.some(p => p.id === a.id));
+  const m = (await ok('POST', '/api/materials', { name: 'Ren đỏ', unit: 'm', stock: 5, price: 10000 })).id;
+  const p = (await ok('POST', '/api/products', { name: 'Scrunchie ren đỏ', price: 65000, minutes: 10, recipe: [{ m, q: 0.5 }] })).id;
+  await ok('POST', `/api/products/${p}/make`, { n: 2 });
+  await ok('POST', '/api/orders', { kind: 'ready', items: [{ p, qty: 1 }], idea_id: a.id, customer: 'Minh Anh' });
+  const o = (await ok('GET', '/api/state')).orders.find(x => x.customer === 'Minh Anh');
+  assert.equal(o.idea, a.id);
+});
+
 test('theo dõi shop và quét theo shop', async () => {
   await ok('PUT', '/api/insight/shops/tiktok/rosymirror', { followed: true });
   const shops = await ok('GET', '/api/insight/shops');

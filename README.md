@@ -331,10 +331,14 @@ Với Tết:
   - App chia lịch theo ngày, báo nguyên liệu nên mua thêm và món sắp làm được. Bấm "Xong 1" để trừ kho.
 - **Giao diện và nhóm:** ảnh bìa, ảnh đại diện tròn, tên thương hiệu, 6 bảng màu, giao diện lễ hội, quản lý thành viên.
 - **Xu hướng (Crevia Insight):**
+  - **Tổng quan:** dịp lễ sắp tới đứng đầu (còn dưới 45 ngày thì nhắc quét ngay), dải "Tuần này đăng gì" (chấm = ngày đã có bài), số ý tưởng Đã chọn / Đã quay / Đã đăng, danh sách lượt quét.
   - Quét bài đăng công khai trên TikTok và Instagram theo 4 cách: theo sản phẩm (dùng hồ sơ dòng hàng, phong cách, từ khóa), theo mô tả tự do, theo shop đang theo dõi, theo dịp lễ sắp tới (Tết, Valentine, 8/3, 20/10…).
   - Trước khi quét: Claude gợi ý từ khóa, bạn sửa lại được, app báo chi phí ước tính và ngân sách còn lại trong tháng.
   - Sau khi quét: phát hiện có số liệu (mẫu mã, cách mở đầu, nhu cầu trong bình luận, tín hiệu quà tặng, khoảng trống), link bài làm ví dụ, shop đáng tham khảo được chấm điểm A/B/C.
+  - Kết quả một lượt quét chia 4 tab: Phát hiện, Ý tưởng, **Bài mẫu** (xếp theo nhiều lưu, nhiều chia sẻ, hoặc nổi bật so với chính shop: lượt xem chia cho trung vị của shop đó, cần ít nhất 3 bài của shop), Shop.
   - Ý tưởng nội dung: lý do, hướng mở đầu, các ý chính theo cảnh, hướng viết caption. Đây là gợi ý để chủ shop tự hoàn thiện kịch bản.
+  - Chi tiết ý tưởng: **cảnh cần quay** dạng danh sách đánh dấu (thêm cảnh được), ô **kịch bản của bạn** có đếm chữ, tự lưu.
+  - Bài đã đăng: link bài và **số liệu nhập tay** (lượt xem, thích, lưu, bình luận), so với trung bình 5 bài đã đăng gần nhất. Mục **Đơn gắn với bài này** liệt kê đơn chọn bài này lúc tạo đơn, kèm nút "Tạo đơn từ bài này".
   - Lịch đăng theo tuần: chọn ý tưởng, tự xếp 2–5 bài/tuần, theo dõi trạng thái Đã chọn → Đã quay → Đã đăng.
   - Quyền: chỉ chủ xưởng chạy được lượt quét (vì tốn phí). Thành viên xem kết quả và cập nhật ý tưởng.
   - Dữ liệu: chỉ lấy nội dung công khai. Bình luận chỉ lưu nội dung và lượt thích, không lưu tên người bình luận.
