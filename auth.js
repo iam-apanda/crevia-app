@@ -10,6 +10,16 @@ const QR_MS = 5 * 60e3; // mã QR đăng nhập trên điện thoại hết hạ
 const MAX_FAILS = 5;              // sai PIN 5 lần liên tiếp…
 const LOCK_MS = 5 * 60 * 1000;    // …thì khóa 5 phút
 const ROLES = ['owner', 'member'];
+// Quyền xem của thành viên (chủ xưởng luôn có đủ). mat: kho nguyên liệu · goods: kho thành phẩm
+// revenue: doanh thu, giá vốn, lãi · reports: báo cáo theo kỳ
+const PERMS = ['mat', 'goods', 'revenue', 'reports'];
+const MEMBER_DEFAULT = { mat: true, goods: true, revenue: false, reports: false };
+function permsOf(u) {
+  if (u.role === 'owner') return Object.fromEntries(PERMS.map(k => [k, true]));
+  let saved = {}; try { saved = JSON.parse(u.perms || '{}') || {}; } catch {}
+  return Object.fromEntries(PERMS.map(k => [k, typeof saved[k] === 'boolean' ? saved[k] : MEMBER_DEFAULT[k]]));
+}
+const cleanPerms = p => JSON.stringify(Object.fromEntries(PERMS.filter(k => p && typeof p[k] === 'boolean').map(k => [k, p[k]])));
 
 const bad = m => new HttpError(400, m);
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
@@ -39,7 +49,7 @@ function checkName(name) {
 
 function createAuth(sql) {
   const one = async (q, p) => (await sql.query(q, p))[0];
-  const pub = u => u && { id: u.id, name: u.name, role: u.role, color: u.color };
+  const pub = u => u && { id: u.id, name: u.name, role: u.role, color: u.color, perms: permsOf(u) };
   const count = async () => (await one('SELECT COUNT(*)::int AS c FROM users')).c;
   const getUser = id => one('SELECT * FROM users WHERE id=?', [id]);
   const owners = async () => (await one("SELECT COUNT(*)::int AS c FROM users WHERE role='owner'")).c;
@@ -52,11 +62,11 @@ function createAuth(sql) {
     await sql.query('INSERT INTO sessions(token_hash,user_id,expires) VALUES(?,?,?)', [sha(token), userId, Date.now() + SESSION_DAYS * 864e5]);
     return token;
   }
-  async function insertUser(name, pin, role) {
+  async function insertUser(name, pin, role, perms) {
     if (!ROLES.includes(role)) throw bad('Quyền không hợp lệ');
     if (await nameTaken(name)) throw bad('Tên này đã có trong nhóm');
     const id = 'u' + crypto.randomBytes(5).toString('hex');
-    await sql.query('INSERT INTO users(id,name,role,pin_hash,color,created) VALUES(?,?,?,?,?,?)', [id, name, role, await hashPin(pin), (await count()) % 6, Date.now()]);
+    await sql.query('INSERT INTO users(id,name,role,pin_hash,color,created,perms) VALUES(?,?,?,?,?,?,?)', [id, name, role, await hashPin(pin), (await count()) % 6, Date.now(), cleanPerms(perms)]);
     return id;
   }
 
@@ -126,11 +136,11 @@ function createAuth(sql) {
     },
 
     /* ---- quản lý thành viên: chỉ chủ xưởng ---- */
-    async addMember(actor, { name, pin, role = 'member' }) {
+    async addMember(actor, { name, pin, role = 'member', perms }) {
       requireOwner(actor);
-      return { id: await insertUser(checkName(name), checkPin(pin), role) };
+      return { id: await insertUser(checkName(name), checkPin(pin), role, perms) };
     },
-    async updateMember(actor, id, { name, pin, role }) {
+    async updateMember(actor, id, { name, pin, role, perms }) {
       requireOwner(actor);
       const u = await getUser(id); if (!u) throw new HttpError(404, 'Không tìm thấy thành viên');
       if (name !== undefined) {
@@ -142,6 +152,10 @@ function createAuth(sql) {
         if (!ROLES.includes(role)) throw bad('Quyền không hợp lệ');
         if (u.role === 'owner' && await owners() <= 1) throw bad('Nhóm cần ít nhất 1 chủ xưởng');
         await sql.query('UPDATE users SET role=? WHERE id=?', [role, id]);
+      }
+      if (perms !== undefined) {
+        if (!perms || typeof perms !== 'object') throw bad('Quyền xem không hợp lệ');
+        await sql.query('UPDATE users SET perms=? WHERE id=?', [cleanPerms({ ...permsOf({ ...u, role: 'member' }), ...perms }), id]);
       }
       if (pin) { // đặt lại PIN → đăng xuất người đó khỏi mọi thiết bị
         await sql.query('UPDATE users SET pin_hash=? WHERE id=?', [await hashPin(checkPin(pin)), id]);
@@ -159,4 +173,4 @@ function createAuth(sql) {
   };
 }
 
-module.exports = { createAuth, hashPin }; // hashPin: để test tạo tài khoản có PIN kiểu cũ
+module.exports = { createAuth, hashPin, PERMS }; // hashPin: để test tạo tài khoản có PIN kiểu cũ

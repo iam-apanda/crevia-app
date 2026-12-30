@@ -59,7 +59,7 @@ const DAY = 864e5;
    2. TRẠNG THÁI + API
    ========================================================= */
 let S = null; // dữ liệu từ server
-const U = {view:'home', homeTab:'feed', filter:'all', store:null, q:'', page:null, sheet:null, batch:1, back:null, anim:false, pl:{days:1, hours:4, goal:'balance'}};
+const U = {view:'home', homeTab:'feed', kho:'mat', filter:'all', store:null, q:'', page:null, sheet:null, back:null, anim:false, pl:{days:1, hours:4, goal:'balance'}};
 
 async function api(method, url, body){
   let r;
@@ -212,7 +212,8 @@ function coverPattern(){
 function render(){
   applyTheme();
   const sc = $('#sc'), y = sc ? sc.scrollTop : 0, pg = $('.page'), py = pg ? pg.scrollTop : 0, hadPage = !!pg;
-  const v = {home:vHome, stock:vStock, products:vProducts, trend:vTrend, theme:vTheme}[U.view]();
+  if(U.view==='products'){U.view='stock';U.kho='goods';} // trang Thành phẩm cũ nay nằm trong Kho
+  const v = {home:vHome, stock:vStock, sales:vSales, trend:vTrend, theme:vTheme}[U.view]();
   const l2 = $('#layer2');
   $('#app').innerHTML = `<div class="scroll" id="sc">${v}</div>${nav()}${U.page?U.page():''}${U.sheet?`<div class="scrim" onclick="closeSheet()"></div><div class="sheet"><div class="grab"></div>${U.sheet()}</div>`:''}`;
   if(l2 && U.sheet) $('#app').appendChild(l2); // bảng thứ hai (nếu đang mở) vẫn nằm trên cùng
@@ -223,9 +224,10 @@ function render(){
 function go(v){U.view=v;U.page=null;U.sheet=null;U.back=null;render();$('#sc').scrollTop=0}
 function nav(){
   const b=(v,icon,lb)=>`<button class="${U.view===v?'on':''}" onclick="go('${v}')" aria-label="${lb}">${icon(25)}</button>`;
-  return `<nav class="nav">${b('home',ic.home,'Trang chủ')}${b('stock',ic.box,'Kho nguyên liệu')}<button class="plus" onclick="openAdd()" aria-label="Thêm">${ic.plus(24)}</button>${b('products',ic.gift,'Thành phẩm')}${b('trend',trIc,'Xu hướng')}${b('theme',ic.brush,'Giao diện')}</nav>`;
+  // Giao diện & nhóm: bấm ảnh đại diện ở góc trên hoặc nút ✎ ở Trang chủ
+  return `<nav class="nav">${b('home',ic.home,'Trang chủ')}${b('stock',ic.box,'Kho')}<button class="plus" onclick="openAdd()" aria-label="Thêm">${ic.plus(24)}</button>${b('sales',icCart,'Bán hàng')}${b('trend',trIc,'Xu hướng')}</nav>`;
 }
-function topbar(title,right=''){return `<div class="topbar">${avatarHTML('mini-av')}<h1>${title}</h1>${right}</div>`}
+function topbar(title,right=''){return `<div class="topbar"><button class="av-btn" onclick="go('theme')" aria-label="Giao diện & nhóm">${avatarHTML('mini-av')}</button><h1>${title}</h1>${right}</div>`}
 function closeSheet(){closeSheet2();U.sheet=null;render()}
 function sheet(fn){closeSheet2();U.sheet=fn;render(); const s=$('.sheet'); if(s) s.scrollTop=0}
 /* Bảng thứ hai chồng lên bảng đang mở. Không vẽ lại màn hình, nên form bên dưới giữ nguyên mọi thứ đã nhập. */
@@ -250,7 +252,8 @@ function vHome(){
   const recent=S.receipts.filter(r=>Date.now()-r.date<30*DAY);
   const month=recent.reduce((s,r)=>s+r.total,0);
   const totalCan=S.products.reduce((s,x)=>s+canMake(x),0);
-  const empty=!S.materials.length&&!S.products.length, F=activeFestival();
+  const empty=!S.materials.length&&!S.products.length&&can('mat'), F=activeFestival();
+  const openN=(S.orders||[]).filter(o=>['cho','lam','da'].includes(o.status)).length, shipN=(S.orders||[]).filter(o=>o.status==='da').length;
   // Phần đầu gọn (~120 px): vẫn có ảnh bìa + avatar của người dùng, chỉ 1 nút Tùy chỉnh. Việc cần làm hôm nay nằm ngay màn hình đầu.
   return `
   <div class="cover cover-s">${p.cover?`<img src="${esc(p.cover)}" alt="">`:coverPattern()}
@@ -258,23 +261,24 @@ function vHome(){
   <div class="head">
     ${avatarHTML('av-mid')}
     <div class="hd-txt"><div class="brand-name">${esc(p.name)}</div>
-      <div class="hd-sub">${esc(p.handle)} · ${S.materials.length} nguyên liệu · ${S.products.length} thành phẩm</div></div>
+      <div class="hd-sub">${esc(p.handle)}${can('mat')?` · ${S.materials.length} nguyên liệu`:''} · ${S.products.length} thành phẩm</div></div>
     <button class="round-btn" onclick="go('theme')" aria-label="Tùy chỉnh trang">${ic.edit(20)}</button>
   </div>
   ${empty?onboarding():`<div class="sec-t">Hôm nay</div>
   <div class="today">
-    <button class="tcard t-low" onclick="U.filter='low';U.store=null;go('stock')">${ic.alert(20)}<b>${lowN} loại</b><span>${lowN?'sắp hết, cần mua':'không món nào sắp hết'}</span></button>
-    <button class="tcard t-can" onclick="openPlanner()">${ic.gift(20)}<b>${totalCan} sp</b><span>làm được từ kho</span></button>
-    <button class="tcard t-spend" onclick="U.homeTab='receipts';render()">${ic.receipt(20)}<b>${moneyShort(month)}</b><span>chi 30 ngày · ${recent.length} hóa đơn</span></button>
+    ${can('mat')?`<button class="tcard t-low" onclick="U.filter='low';U.store=null;U.kho='mat';go('stock')">${ic.alert(20)}<b>${lowN} loại</b><span>${lowN?'sắp hết, cần mua':'không món nào sắp hết'}</span></button>`:''}
+    <button class="tcard t-can" onclick="SL.filter='all';go('sales')">${icCart(20)}<b>${openN} đơn</b><span>${shipN?`${shipN} đơn cần gửi`:'đang xử lý'}</span></button>
+    ${can('mat')&&can('revenue')?`<button class="tcard t-spend" onclick="U.homeTab='receipts';render()">${ic.receipt(20)}<b>${moneyShort(month)}</b><span>chi 30 ngày · ${recent.length} hóa đơn</span></button>`
+      :can('mat')?`<button class="tcard t-spend" onclick="openPlanner()">${ic.gift(20)}<b>${totalCan} sp</b><span>làm được từ kho</span></button>`:''}
   </div>
   <div class="quick">
-    <button class="q-main" onclick="openReceiptForm()">+ Hóa đơn</button>
-    <button onclick="openMaterialForm()">+ Nguyên liệu</button>
-    <button onclick="openProductForm()">+ Thành phẩm</button>
+    <button class="q-main" onclick="openOrderForm()">+ Đơn hàng</button>
+    ${can('mat')?`<button onclick="openReceiptForm()">+ Hóa đơn</button>
+    <button onclick="openMaterialForm()">+ Nguyên liệu</button>`:`<button onclick="openProductForm()">+ Thành phẩm</button>`}
   </div>`}
   ${planCard()}
   <div class="tabs">
-    ${[['feed','Hoạt động'],['receipts','Hóa đơn'],['stores','Nơi mua']].map(([k,l])=>`<button class="tab ${U.homeTab===k?'on':''}" onclick="U.homeTab='${k}';render()">${l}</button>`).join('')}
+    ${[['feed','Hoạt động'],...(can('mat')?[['receipts','Hóa đơn'],['stores','Nơi mua']]:[])].map(([k,l])=>`<button class="tab ${U.homeTab===k?'on':''}" onclick="U.homeTab='${k}';render()">${l}</button>`).join('')}
   </div>
   ${U.homeTab==='feed'?feed():U.homeTab==='receipts'?receiptList():storeList()}`;
 }
@@ -344,6 +348,8 @@ function stockFiltered(){
   return list;
 }
 function vStock(){
+  if(!can('mat')) U.kho='goods';
+  if(U.kho==='goods') return vGoods();
   if(U.store&&!store(U.store)) U.store=null;
   const lowN=S.materials.filter(low).length, val=S.materials.reduce((s,m)=>s+m.stock*m.price,0), st=U.store&&store(U.store), grid=stockView()==='grid';
   return `<div class="topbar kho-top"><div class="kt"><h1>Kho nguyên liệu</h1>
@@ -352,6 +358,7 @@ function vStock(){
       <button class="${grid?'':'on'}" onclick="setStockView('list')" aria-label="Danh sách" aria-pressed="${!grid}">${ic.list(18)}</button>
       <button class="${grid?'on':''}" onclick="setStockView('grid')" aria-label="Lưới ảnh" aria-pressed="${grid}">${ic.grid(18)}</button></div>
     <button class="add-btn" onclick="openMaterialForm()" aria-label="Thêm nguyên liệu">${ic.plus(22)}</button></div>
+  ${khoSeg()}
   <div class="search">${ic.search(18)}<input id="q" placeholder="Tìm nguyên liệu…" aria-label="Tìm nguyên liệu" value="${esc(U.q)}" oninput="U.q=this.value;$('#stockList').innerHTML=stockRows()"></div>
   <div class="chips">
     <button class="chip ${U.filter==='all'&&!U.store?'on':''}" onclick="U.filter='all';U.store=null;render()">Tất cả</button>
@@ -394,50 +401,26 @@ function openStoreFilter(){sheet(()=>`<h2>Lọc theo nơi mua</h2><div class="le
 /* =========================================================
    8. THÀNH PHẨM
    ========================================================= */
-function vProducts(){
-  return `<div style="display:flex;justify-content:space-between;align-items:flex-start;padding-right:12px">
-    <div class="hero-title">Hôm nay<br>làm gì nhỉ?</div><button class="icon-btn" style="margin-top:18px;color:var(--ink)" onclick="go('stock')" aria-label="Tìm nguyên liệu">${ic.search(24)}</button></div>
-  <div class="hero-sub">Công thức, thời gian làm và số lượng có thể làm từ kho hiện tại.</div>
-  ${S.plan?planCard():S.products.length?`<button class="plan-cta" onclick="openPlanner()"><div><b>Lên kế hoạch làm đồ</b><small>Gợi ý món theo kho còn lại, thời gian rảnh<br>và những món bạn hay làm</small></div><span class="go">${ic.arrow(20)}</span></button>`:''}
-  <div class="section-h"><h3>Thành phẩm của bạn</h3><a onclick="openProductForm()">+ Tạo mới</a></div>
-  ${S.products.length?`<div class="grid">${S.products.map(p=>{const c=canMake(p);return `<div class="pcard" onclick="openProduct('${p.id}')">
-    <div class="pimg">${img(p.photo,p.emoji)}</div><span class="can">${c>0?'làm được '+c:'thiếu NL'}</span>
-    <div class="pn">${esc(p.name)}</div><div class="pm">${ic.clock(13)} ${dur(p.minutes)}</div><div class="pp">${money(p.price)}</div>
-    <button class="fab-s" onclick="event.stopPropagation();U.batch=1;openProduct('${p.id}')" aria-label="Làm món này">${ic.plus(18)}</button></div>`}).join('')}</div>`
-  :`<div class="empty">Chưa có thành phẩm nào.<br>Tạo công thức: nguyên liệu cần cho 1 sản phẩm + thời gian làm.</div>`}`;
-}
 function openProduct(id){U.anim=true;U.page=()=>productPage(id);render()}
 function productPage(id){
-  const p=prod(id); if(!p){U.page=null;return ''} const c=canMake(p), cst=cost(p), n=U.batch;
+  const p=prod(id); if(!p){U.page=null;return ''} const c=canMake(p), cst=cost(p);
   return `<div class="page">
   <div class="d-hero">${img(p.photo,p.emoji)}<div class="d-top"><button onclick="U.page=U.back;U.back=null;render()" aria-label="Quay lại">${ic.back(20)}</button><button onclick="openProductForm('${p.id}')" aria-label="Sửa">${ic.edit(18)}</button></div></div>
   <div class="d-body">
     <div class="d-title">${esc(p.name)}</div>
     <div class="d-meta"><span class="meta">${ic.clock(15)} ${dur(p.minutes)} / sp</span><span class="meta">${ic.box(15)} ${p.recipe.length} nguyên liệu</span></div>
-    <div class="kv"><div><small>Giá vốn</small><b>${money(cst)}</b></div><div><small>Giá bán</small><b>${money(p.price)}</b></div><div><small>Lãi / sp</small><b style="color:var(--ink)">${money(p.price-cst)}</b></div></div>
-    <div class="section-h" style="padding:20px 0 4px"><h3>Định mức cho 1 thành phẩm</h3></div>
-    <div class="recipe">${p.recipe.length?p.recipe.map(r=>{const m=mat(r.m); if(!m) return ''; const ok=m.stock>=r.q*n-1e-9;
+    ${can('revenue')?`<div class="kv"><div><small>Giá vốn</small><b>${money(cst)}</b></div><div><small>Giá bán</small><b>${money(p.price)}</b></div><div><small>Lãi / sp</small><b style="color:var(--ink)">${money(p.price-cst)}</b></div></div>`
+      :`<div class="kv"><div><small>Giá bán</small><b>${money(p.price)}</b></div>${can('mat')?`<div><small>Làm được</small><b>${c} sp</b></div>`:''}</div>`}
+    ${goodsSection(p)}
+    ${can('mat')?`<div class="section-h" style="padding:20px 0 4px"><h3>Định mức cho 1 thành phẩm</h3></div>
+    <div class="recipe">${p.recipe.length?p.recipe.map(r=>{const m=mat(r.m); if(!m) return ''; const ok=m.stock>=r.q-1e-9;
       return `<div class="rrow" onclick="openMaterial('${m.id}')"><span class="dot ${ok?'':'no'}"></span><span class="nm">${m.emoji} ${esc(m.name)}</span><span class="need">${num(r.q)} ${esc(m.unit)}</span><span class="have">kho: ${num(m.stock)}</span></div>`}).join(''):'<div style="color:var(--muted)">Chưa có nguyên liệu — bấm ✎ để thêm.</div>'}</div>
-    <div class="choice">
-      <h3>Lô sản xuất</h3>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
-        <div class="stepper"><button onclick="U.batch=Math.max(1,U.batch-1);render()" aria-label="Bớt">${ic.minus(16)}</button><span>${n}</span><button onclick="U.batch++;render()" aria-label="Thêm">${ic.plus(16)}</button></div>
-        <span style="font-size:13px;color:var(--muted)">tối đa ${c} sp từ kho</span></div>
-      <div class="lines">${p.recipe.map(r=>{const m=mat(r.m);return m?`<div>${num(r.q*n)} ${esc(m.unit)} × ${esc(m.name)}</div>`:''}).join('')}</div>
-      <div class="total"><b>Thời gian</b> | ${dur(p.minutes*n)}</div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px">
-        <div style="font-size:13px;color:var(--muted)">Doanh thu dự kiến<br><b style="font-size:17px;color:var(--text)">${money(p.price*n)}</b></div>
-        <button class="go" onclick="makeBatch('${p.id}')" aria-label="Ghi nhận đã làm">${ic.arrow(26)}</button></div>
-      <div style="font-size:12px;color:var(--muted);margin-top:8px">Bấm mũi tên khi đã làm xong: kho sẽ tự trừ nguyên liệu.</div>
-    </div>
+    <div style="font-size:12.5px;color:var(--muted);margin-top:6px">Kho nguyên liệu đủ làm thêm ${c} sp.</div>`:''}
+    ${sellSection(p)}
+    ${movesSection(p)}
     ${S.me?.role==='owner'?`<button class="ghost" style="margin-top:14px" onclick="U.page=null;U.view='trend';TR.tab='scan';trLoad().then(()=>trOpenScan({mode:'product',productIds:['${p.id}']}))">${trIc(18)} Tìm xu hướng cho món này</button>`:''}
   </div></div>`;
 }
-async function makeBatch(id){const p=prod(id),n=U.batch;
-  const ok=await act(()=>api('POST',`/api/products/${id}/make`,{n}),`Đã trừ kho cho ${n} × ${p.name}`);
-  if(ok){U.batch=1;U.page=null;U.view='home';U.homeTab='feed';render();$('#sc').scrollTop=0}
-}
-
 /* =========================================================
    9. GIAO DIỆN & THƯƠNG HIỆU
    ========================================================= */
@@ -446,7 +429,7 @@ function vTheme(){
   const owner=S.me.role==='owner', F=activeFestival();
   return topbar('Giao diện & nhóm')+`
   <div class="lbl">Nhóm của bạn<small>Mỗi người đăng nhập bằng tên + mã PIN riêng. Bảng tin ghi rõ ai đã làm gì.</small></div>
-  <div style="padding:4px 16px 0">${S.members.map(u=>`<div class="mrow">${memberAv(u)}<div style="flex:1;min-width:0"><b>${esc(u.name)}</b>${u.id===S.me.id?' <span style="color:var(--muted);font-size:12.5px">(bạn)</span>':''}<div style="font-size:12.5px;color:var(--muted)">${ROLE(u.role)}</div></div>
+  <div style="padding:4px 16px 0">${S.members.map(u=>`<div class="mrow">${memberAv(u)}<div style="flex:1;min-width:0"><b>${esc(u.name)}</b>${u.id===S.me.id?' <span style="color:var(--muted);font-size:12.5px">(bạn)</span>':''}<div style="font-size:12.5px;color:var(--muted)">${ROLE(u.role)}${owner&&u.role!=='owner'&&u.perms?' · xem: '+(PERM_LABELS.filter(([k])=>u.perms[k]).map(([,l])=>l.replace('Xem ','')).join(', ')||'chỉ bán hàng'):''}</div></div>
       ${owner?`<button class="icon-btn" onclick="openMemberForm('${u.id}')" aria-label="Sửa ${esc(u.name)}">${ic.edit(18)}</button>`:''}</div>`).join('')}
     ${owner?`<button class="ghost" onclick="openMemberForm()">+ Thêm thành viên</button>`:''}
     <button class="ghost qr-open" onclick="openQr()">${ic.phone(18)} Đăng nhập trên điện thoại</button>
@@ -489,7 +472,8 @@ function vTheme(){
 
   <div class="lbl">Dữ liệu<small>Dữ liệu lưu trên máy chủ và dùng chung cho cả nhóm.</small></div>
   <div style="padding:8px 16px 30px">
-    <a class="ghost" style="display:flex;justify-content:center;gap:8px;text-decoration:none" href="/api/export" download>${ic.download(18)} Xuất bản sao lưu (JSON)</a>
+    ${owner?`<a class="ghost" style="display:flex;justify-content:center;gap:8px;text-decoration:none" href="/api/export" download>${ic.download(18)} Xuất bản sao lưu (JSON)</a>
+    <button class="ghost" onclick="openPaymentForm()">${icQr(18)} Mã QR nhận tiền</button>`:''}
     ${empty?`<button class="ghost" onclick="loadSample()">Nạp dữ liệu mẫu để xem thử</button>`:''}
   </div>
   <div class="crev-foot">${crevMark(18,'small')}${crevWord(13)}<span>· Create your own way</span></div>`;
@@ -507,11 +491,12 @@ async function setProfileImg(input,key,max){const f=input.files[0];input.value='
    10. SHEETS — thêm / sửa / chi tiết
    ========================================================= */
 function openAdd(){sheet(()=>`<h2>Thêm mới</h2><div class="lead">Bạn muốn ghi lại điều gì?</div>
-  ${[['openMaterialForm()',ic.box,'Nhập nguyên liệu','Tên, đơn vị, số lượng, giá, nơi mua, ảnh'],
+  ${[['openOrderForm()',icCart,'Tạo đơn hàng','Khách chốt mua: có sẵn hoặc đặt làm, thu cọc / COD'],
+     ...(can('mat')?[['openMaterialForm()',ic.box,'Nhập nguyên liệu','Tên, đơn vị, số lượng, giá, nơi mua, ảnh']]:[]),
      ['openProductForm()',ic.gift,'Tạo thành phẩm','Định mức nguyên liệu + thời gian làm'],
-     ['openReceiptForm()',ic.receipt,'Thêm hóa đơn mua','Chụp hóa đơn, lưu địa chỉ, tự cộng kho'],
+     ...(can('mat')?[['openReceiptForm()',ic.receipt,'Thêm hóa đơn mua','Chụp hóa đơn, lưu địa chỉ, tự cộng kho']]:[]),
      ['openPlanner()',ic.clock,'Lên kế hoạch làm đồ','Gợi ý món theo kho và thời gian rảnh'],
-     ['openImport()',ic.file,'Nhập từ file','CSV / Excel (lưu dạng CSV)']]
+     ...(can('mat')?[['openImport()',ic.file,'Nhập từ file','CSV / Excel (lưu dạng CSV)']]:[])]
    .map(([f,i,t,s])=>`<button class="opt" onclick="${f}"><span class="oi">${i(22)}</span><span><b>${t}</b><small>${s}</small></span></button>`).join('')}`)}
 
 const needMaterials = `<div class="note">Bạn cần thêm ít nhất 1 nguyên liệu trước. <a class="link-btn" style="display:inline" onclick="openMaterialForm()">Thêm nguyên liệu →</a></div>`;
@@ -619,22 +604,25 @@ function openProductForm(id){
     <div class="f"><label>Tên thành phẩm</label><input class="in" name="name" required maxlength="200" value="${esc(p?.name||'')}" placeholder="VD: Kẹp tóc nơ lụa"></div>
     <div class="f2"><div class="f"><label>Thời gian làm (phút / sp)</label><input class="in" name="minutes" type="number" min="1" required value="${p?.minutes??''}" placeholder="45"></div>
     <div class="f"><label>Giá bán (đ)</label><input class="in" name="price" type="number" min="0" value="${p?.price??''}"></div></div>
+    <div class="f"><label>Mô tả ngắn (dùng khi đăng bán)</label><textarea class="in" name="descr" rows="2" maxlength="500" placeholder="VD: Scrunchie lụa may tay, mềm, không làm gãy tóc.">${esc(p?.descr||'')}</textarea></div>
     ${trProductFields(p)}
+    ${can('mat')?`
     <label style="font-size:12.5px;font-weight:600;color:var(--muted)">Nguyên liệu cần cho 1 sản phẩm</label>
     <div id="rows">${S.materials.length?(p?.recipe?.length?p.recipe:[{}]).map(recipeRow).join(''):''}</div>
     ${S.materials.length?'':`<div class="note" id="noMat">Kho chưa có nguyên liệu nào. Bấm <b>Tạo nguyên liệu mới</b> để thêm ngay tại đây, thông tin thành phẩm bạn đã nhập vẫn được giữ.</div>`}
     <div class="rr-act"><button type="button" class="link-btn" id="addRow" ${S.materials.length?'':'style="display:none"'} onclick="document.getElementById('rows').insertAdjacentHTML('beforeend',recipeRow())">${ic.plus(16)} Thêm nguyên liệu</button>
-    <button type="button" class="link-btn" onclick="newMaterialFor(null)">${ic.plus(16)} Tạo nguyên liệu mới</button></div>
+    <button type="button" class="link-btn" onclick="newMaterialFor(null)">${ic.plus(16)} Tạo nguyên liệu mới</button></div>`:''}
     <button class="primary">${ic.check(18)} Lưu thành phẩm</button>
     ${p?`<button type="button" class="del" onclick="delProduct('${p.id}')">Xóa thành phẩm</button>`:''}
   </form>`})}
 async function saveProduct(e,id){e.preventDefault();const form=e.target,fd=new FormData(form),ms=fd.getAll('rm'),qs=fd.getAll('rq');
   const body={name:fd.get('name'),minutes:fd.get('minutes'),price:fd.get('price'),photo:fd.get('photo')||null,
-    category:fd.get('category')||'',style:fd.get('style')||'',keywords:fd.get('keywords')||'',recipe:ms.map((m,i)=>({m,q:+qs[i]})).filter(r=>r.m&&r.m!==NEW_MAT)};
+    category:fd.get('category')||'',style:fd.get('style')||'',keywords:fd.get('keywords')||'',descr:fd.get('descr')||'',
+    ...(can('mat')?{recipe:ms.map((m,i)=>({m,q:+qs[i]})).filter(r=>r.m&&r.m!==NEW_MAT)}:{})};
   await submitting(form,async()=>{
     let newId=id;
     const ok=await act(async()=>{const r=id?await api('PUT',`/api/products/${id}`,body):await api('POST','/api/products',body);newId=r.id},'Đã lưu thành phẩm');
-    if(ok){U.sheet=null;U.batch=1;openProduct(newId)}
+    if(ok){U.sheet=null;openProduct(newId)}
   });
 }
 function delProduct(id){if(!confirm('Xóa thành phẩm này? Lịch sử làm món này sẽ không còn hiện trên bảng tin.'))return;
@@ -857,12 +845,13 @@ function openMemberForm(id){
   <form onsubmit="saveMember(event,'${id||''}')">
     <div class="f"><label>Tên</label><input class="in" name="name" required maxlength="40" value="${esc(u?.name||'')}" placeholder="VD: Linh"></div>
     <div class="f"><label>${u?'Đặt lại mã PIN (để trống nếu giữ nguyên)':'Mã PIN (ít nhất 6 ký tự)'}</label><input class="in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="32" ${u?'':'required'}></div>
-    <div class="f"><label>Quyền</label><select class="in" name="role">${['member','owner'].map(r=>`<option value="${r}" ${(u?.role||'member')===r?'selected':''}>${ROLE(r)}${r==='owner'?' — quản lý thành viên':''}</option>`).join('')}</select></div>
+    <div class="f"><label>Quyền</label><select class="in" name="role" onchange="$('#permBox').style.display=this.value==='owner'?'none':''">${['member','owner'].map(r=>`<option value="${r}" ${(u?.role||'member')===r?'selected':''}>${ROLE(r)}${r==='owner'?' — quản lý thành viên, xem mọi thứ':''}</option>`).join('')}</select></div>
+    ${permFields(u)}
     <button class="primary">${ic.check(18)} Lưu</button>
     ${u&&!self?`<button type="button" class="del" onclick="delMember('${u.id}')">Xóa khỏi nhóm</button>`:''}
   </form>`})}
 async function saveMember(e,id){e.preventDefault();const form=e.target,fd=new FormData(form);
-  const b={name:fd.get('name'),role:fd.get('role')}; if(fd.get('pin')) b.pin=fd.get('pin');
+  const b={name:fd.get('name'),role:fd.get('role'),perms:Object.fromEntries(['mat','goods','revenue','reports'].map(k=>[k,fd.get('perm_'+k)==='on']))}; if(fd.get('pin')) b.pin=fd.get('pin');
   await submitting(form,async()=>{ if(await act(()=>id?api('PUT',`/api/members/${id}`,b):api('POST','/api/members',b),'Đã lưu thành viên')) closeSheet(); });
 }
 function delMember(id){const u=member(id);if(!confirm(`Xóa ${u.name} khỏi nhóm? Hoạt động cũ của họ vẫn giữ trên bảng tin.`))return;

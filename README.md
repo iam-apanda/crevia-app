@@ -18,9 +18,11 @@ Quản lý nguyên liệu, thành phẩm, hóa đơn và kế hoạch làm đồ
    - **Tên và PIN:** chọn tên của bạn, nhập mã PIN.
 
    App nhớ đăng nhập 30 ngày trên mỗi thiết bị.
-4. **Thanh điều hướng dưới cùng:**
-   - **Kho:** tồn kho từng nguyên liệu. Nút **＋** để thêm. Bấm vào một nguyên liệu để sửa, cộng/trừ nhanh, xem đã dùng ở thành phẩm nào.
-   - **Thành phẩm:** khai báo nguyên liệu cần cho 1 sản phẩm và thời gian làm. Ghi **lô sản xuất** để app tự trừ kho. Thiếu nguyên liệu trong kho thì chọn **＋ Nguyên liệu mới…** (hoặc bấm **Tạo nguyên liệu mới**): một bảng mở chồng lên, lưu xong bạn quay lại thành phẩm với nguyên liệu đã chọn sẵn, không phải nhập lại gì.
+4. **Thanh điều hướng dưới cùng:** Trang chủ · Kho · **＋** · Bán hàng · Xu hướng. Giao diện và nhóm: bấm ảnh đại diện ở góc trên hoặc nút ✎ ở Trang chủ.
+   - **Kho › Nguyên liệu:** tồn kho từng nguyên liệu. Nút **＋** để thêm. Bấm vào một nguyên liệu để sửa, cộng/trừ nhanh, xem đã dùng ở thành phẩm nào.
+   - **Kho › Thành phẩm:** tồn theo màu/size, gợi ý món nên làm thêm. Bấm một món để **Làm xong 1 lô** (cộng kho thành phẩm, trừ nguyên liệu), **Kiểm kho / hàng lỗi**, **Đăng bán nhanh** (chép mô tả + màu còn hàng + giá).
+   - **Bán hàng:** tạo đơn khi khách chốt, theo dõi Chờ tiền → Đang làm → Cần gửi → Đã gửi, gửi QR chuyển khoản cho khách.
+   - **Công thức thành phẩm:** khai báo nguyên liệu cần cho 1 sản phẩm và thời gian làm. Thiếu nguyên liệu trong kho thì chọn **＋ Nguyên liệu mới…** (hoặc bấm **Tạo nguyên liệu mới**): một bảng mở chồng lên, lưu xong bạn quay lại thành phẩm với nguyên liệu đã chọn sẵn, không phải nhập lại gì.
    - **Hóa đơn:** **Chụp ảnh** (mở camera) hoặc **Thư viện** (chọn ảnh có sẵn), chọn nơi mua, nhập số lượng và đơn giá. Lưu hóa đơn thì kho tự cộng.
    - **Kế hoạch:** nhập số ngày và số giờ rảnh mỗi ngày, chọn kiểu ưu tiên, app gợi ý món nên làm và nguyên liệu cần mua thêm.
    - **Bảng tin:** ai trong nhóm vừa thêm, nhập, làm gì.
@@ -169,15 +171,21 @@ Mỗi người chọn tên mình rồi nhập mã PIN. Nếu nhóm chỉ có 1 n
 
 | Việc | Chủ xưởng | Thành viên |
 |---|---|---|
-| Xem và sửa kho, thành phẩm, hóa đơn, kế hoạch | ✓ | ✓ |
+| Tạo đơn, thu tiền, gửi hàng | ✓ | ✓ |
+| Xem và sửa kho nguyên liệu, hóa đơn, nơi mua | ✓ | nếu được bật **Xem kho nguyên liệu** |
+| Xem tồn kho thành phẩm, kiểm kho, thêm màu/size | ✓ | nếu được bật **Xem kho thành phẩm** |
+| Xem tổng doanh thu, giá vốn, lãi, giá mua nguyên liệu | ✓ | nếu được bật **Xem doanh thu** |
+| Xem báo cáo theo kỳ (Lãi lỗ, sẽ có ở bản sau) | ✓ | nếu được bật **Xem báo cáo theo kỳ** |
+| Ghi lô sản xuất, sửa thông tin thành phẩm, kế hoạch | ✓ | ✓ |
 | Đổi giao diện chung (ảnh bìa, ảnh đại diện, tên thương hiệu, bảng màu, bật/tắt giao diện lễ hội) | ✓ | ✓ |
-| Xuất bản sao lưu | ✓ | ✓ |
+| Mã QR nhận tiền của shop, xuất bản sao lưu | ✓ | |
 | Đổi mã PIN của chính mình | ✓ | ✓ |
 | Thêm thành viên, đổi tên, đổi quyền, đặt lại PIN, xóa khỏi nhóm | ✓ | |
 
 Quản lý thành viên ở màn **Giao diện → Nhóm của bạn**:
 
 - **Thêm thành viên:** nhập tên (không trùng trong nhóm), mã PIN và quyền. Gửi tên và PIN cho người đó để họ đăng nhập trên điện thoại của mình.
+- **Quyền xem của thành viên:** 4 công tắc trong form thành viên. Mặc định bật kho nguyên liệu và kho thành phẩm, tắt doanh thu và báo cáo. Máy chủ bỏ hẳn phần dữ liệu không được xem (không chỉ ẩn trên màn hình). Không bật doanh thu thì thành viên vẫn thấy giá bán và số tiền của từng đơn để thu tiền khách.
 - **Đặt lại PIN** cho thành viên: người đó bị đăng xuất khỏi mọi thiết bị.
 - **Tự đổi PIN** (bấm **Đổi mã PIN**): cần nhập đúng PIN cũ. Các thiết bị khác đang đăng nhập tài khoản đó bị đăng xuất, thiết bị đang dùng thì vẫn giữ.
 - **Xóa thành viên:** người đó mất quyền truy cập ngay. Hoạt động cũ của họ vẫn còn trên bảng tin nhưng không còn tên.
@@ -271,7 +279,7 @@ Với Tết:
 - **Sao lưu:**
   - Bản trên Vercel: dùng bản sao lưu của Supabase (Database → Backups; gói miễn phí không có sao lưu tự động theo ngày). Hoặc xuất bằng `pg_dump` qua chuỗi kết nối.
   - Bản chạy trên máy: tắt server rồi copy cả thư mục `data/`. Cách này giữ được cả tài khoản và mã PIN.
-  - Nút **Giao diện → Xuất bản sao lưu (JSON)** chỉ xuất dữ liệu kho, không gồm tài khoản.
+  - Nút **Giao diện → Xuất bản sao lưu (JSON)** (chỉ chủ xưởng) xuất dữ liệu kho và đơn hàng, không gồm tài khoản.
 - **Dữ liệu mẫu:** lần đầu vào app, kho đang trống. Bấm **Dữ liệu mẫu** để xem thử. Nút này chỉ hoạt động khi kho còn trống.
 - **Làm lại từ đầu (bản trên máy):** tắt server, xóa thư mục `data/`, rồi chạy lại. App sẽ hiện lại màn tạo nhóm.
 
@@ -281,8 +289,21 @@ Với Tết:
   - Tồn kho, đơn vị, giá, mức tối thiểu (cảnh báo sắp hết), nơi mua, ảnh.
   - Nhập từ file CSV (trong Excel, lưu dạng CSV UTF-8). Trùng tên thì cộng dồn.
 - **Thành phẩm:**
-  - Định mức nguyên liệu cho 1 sản phẩm, thời gian làm, giá bán, giá vốn, lãi.
-  - "Lô sản xuất" ghi nhận đã làm n sản phẩm và tự trừ kho. Nếu thiếu nguyên liệu thì không trừ gì.
+  - Định mức nguyên liệu cho 1 sản phẩm, thời gian làm, giá bán, giá vốn, lãi, mô tả ngắn để đăng bán.
+  - Tồn kho theo màu/size. Món chưa chia màu thì có 1 dòng "Chung"; thêm màu đầu tiên khi dòng này còn 0 thì app đổi tên dòng đó.
+  - **Làm xong 1 lô:** chọn số đã làm cho từng màu/size. App cộng kho thành phẩm và trừ nguyên liệu theo định mức. Thiếu nguyên liệu thì không trừ gì.
+  - **Nên làm thêm:** lấy nhịp bán nhanh hơn giữa 14 và 30 ngày qua; món chỉ còn đủ dưới 14 ngày thì gợi ý làm đủ cho 3 tuần, kèm nguyên liệu đủ làm bao nhiêu.
+  - **Kiểm kho / hàng lỗi:** nhập số đếm thực tế. Hàng thiếu (hỏng khi làm, tặng khách, làm mẫu chụp ảnh, thất lạc) × giá vốn được ghi thành khoản chi.
+  - **Đăng bán nhanh:** mô tả tự viết từ mô tả ngắn + màu còn hàng + giá, sửa được và app nhớ bản đã sửa. Sao chép hoặc chia sẻ kèm ảnh món.
+  - **Ra vào kho:** lịch sử lô sản xuất, đơn đã gửi, kiểm kho của từng món.
+- **Bán hàng:**
+  - **Hàng có sẵn:** app giữ hàng cho đơn (không bán quá số còn), trừ kho khi gửi. Hủy đơn thì trả lại hàng giữ.
+  - **Đặt làm:** ghi yêu cầu riêng và hẹn xong, không đụng kho thành phẩm. Bấm "Làm xong" thì app trừ nguyên liệu theo định mức (kể cả khi kho ghi thiếu, vì món đã làm thật).
+  - Thông tin khách: kênh (TikTok, Instagram, Facebook, Threads, gặp trực tiếp), bài đăng khách đã xem (lấy từ ý tưởng "Đã đăng" ở tab Xu hướng), tên, số điện thoại, link trang, địa chỉ.
+  - Giao hàng: GHTK, GHN, Viettel Post, Grab / Ahamove, khách tự lấy; hẹn giao; mã vận đơn; ship khách trả hoặc shop chịu (shop chịu thì ghi thành khoản chi khi gửi).
+  - Thanh toán: giảm giá, cọc 30% / 50% (cọc luôn chuyển khoản), phần còn lại bằng chuyển khoản, tiền mặt hoặc COD.
+  - Mỗi đơn có một nút bước tiếp theo (Đã nhận cọc, Làm xong, Đã nhận tiền & gửi hàng, Đã gửi thu hộ, Đã nhận tiền thu hộ). Hai người bấm cùng lúc thì chỉ một bước được ghi.
+  - **Mã QR nhận tiền** (chủ xưởng, biểu tượng QR ở trang Bán hàng): tải ảnh QR tĩnh từ app ngân hàng, nhập ngân hàng, số tài khoản, chủ tài khoản và mã đầu nội dung chuyển khoản (VD `ALL` → `ALL 1027`). Ở đơn cần thu, bấm **Gửi QR cho khách** (mở bảng chia sẻ của điện thoại kèm ảnh QR, số tiền, nội dung) hoặc **Chép số tài khoản**. App chưa tự kiểm tra tiền đã vào tài khoản: bạn xem app ngân hàng rồi bấm "Đã nhận".
 - **Hóa đơn:**
   - Chụp hoặc chọn ảnh hóa đơn từ thư viện, lưu nơi mua và địa chỉ (có link bản đồ).
   - Lưu hóa đơn sẽ tự cộng kho và cập nhật giá mới. Xóa hóa đơn sẽ trừ lại kho.
@@ -309,6 +330,7 @@ api/index.js     lối vào trên Vercel (mọi /api/* đi qua đây, xem vercel
 server.js        lối vào khi chạy trên máy: handler.js + phục vụ public/
 auth.js          tài khoản, mã PIN (scrypt), phiên đăng nhập, khóa khi sai PIN, quyền chủ xưởng
 db.js            schema Postgres, kiểm tra dữ liệu, nghiệp vụ kho (transaction)
+lib/sales.js     bán hàng + kho thành phẩm: đơn, thu tiền, màu/size, kiểm kho, QR nhận tiền
 lib/sql.js       kết nối Postgres: Supabase (thư viện postgres) hoặc PGlite trên máy
 lib/images.js    lưu ảnh: Supabase Storage hoặc thư mục data/uploads
 lib/insight/     Crevia Insight, tách riêng khỏi phần kho để sau này dùng độc lập:
@@ -316,7 +338,7 @@ lib/insight/     Crevia Insight, tách riêng khỏi phần kho để sau này d
                    apify.js, claude.js (gợi ý từ khóa + phân tích, trả JSON theo schema), metrics.js (chấm điểm shop), seasons.js (dịp lễ)
 scripts/         import-sqlite.js: chuyển dữ liệu từ bản cũ (SQLite)
 vercel.json      cấu hình Vercel: thư mục tĩnh public/, vùng Singapore, chuyển /api/* về api/index.js
-public/          giao diện: index.html, styles.css, app.js (vanilla JS, không cần build), insight.js (tab Xu hướng), brand.js (logo CREVIA vẽ theo màu theme), tet.js (giao diện Tết), icon PNG/SVG
+public/          giao diện: index.html, styles.css, app.js (vanilla JS, không cần build), insight.js (tab Xu hướng), sales.js (Bán hàng, Kho › Thành phẩm), brand.js (logo CREVIA vẽ theo màu theme), tet.js (giao diện Tết), icon PNG/SVG
 test/            test API và đăng nhập (npm test)
 demo/            bản demo UI/UX ban đầu (chỉ để tham khảo, vẫn dùng bảng màu cũ)
 ```

@@ -31,7 +31,7 @@
       ]
     },
     {
-      "source": "/(index.html|app.js|insight.js|brand.js|tet.js|styles.css)?",
+      "source": "/(index.html|app.js|insight.js|sales.js|brand.js|tet.js|styles.css)?",
       "headers": [
         {
           "key": "Cache-Control",

@@ -33,6 +33,22 @@ async function createApp(opts = {}) {
     hookUrl: HOOK_SECRET && PUBLIC_URL ? id => `${PUBLIC_URL}/api/insight/hook?s=${encodeURIComponent(id)}&k=${encodeURIComponent(HOOK_SECRET)}` : null });
   await insight.migrate(); step('bảng Insight xong');
   const sameSecret = k => HOOK_SECRET && typeof k === 'string' && k.length === HOOK_SECRET.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(HOOK_SECRET));
+  // Quyền xem do chủ xưởng bật cho từng thành viên (xem auth.js). Chặn ở máy chủ, không chỉ ẩn trên giao diện.
+  const need = (ctx, perm, what) => { if (!ctx.user?.perms?.[perm]) throw new HttpError(403, `Chủ xưởng chưa cho bạn ${what}`); };
+  const needMat = ctx => need(ctx, 'mat', 'xem kho nguyên liệu');
+  const needGoods = ctx => need(ctx, 'goods', 'xem kho thành phẩm');
+  const ownerAny = ctx => { if (ctx.user?.role !== 'owner') throw new HttpError(403, 'Chỉ chủ xưởng mới làm được việc này'); };
+  // Bỏ khỏi dữ liệu những phần thành viên không được xem
+  function redact(s, perms) {
+    if (!perms.revenue) {
+      s.materials = s.materials.map(m => ({ ...m, price: null }));
+      s.receipts = s.receipts.map(r => ({ ...r, total: null, items: r.items.map(i => ({ ...i, p: null })) }));
+      s.orders = s.orders.map(o => ({ ...o, ship_fee: null, items: o.items.map(i => ({ ...i, cost: null })) }));
+    }
+    if (!perms.mat) { s.materials = []; s.receipts = []; s.stores = []; }
+    if (!perms.goods) { s.variants = s.variants.map(v => ({ ...v, stock: null })); s.moves = []; s.sold = {}; }
+    return s;
+  }
   const ownerOnly = ctx => { if (ctx.user?.role !== 'owner') throw new HttpError(403, 'Chỉ chủ xưởng mới chạy lượt quét (tốn phí)'); };
   const timeLeft = t0 => () => 55_000 - (Date.now() - t0); // Vercel cho tối đa 60 giây mỗi request
 
@@ -47,7 +63,7 @@ async function createApp(opts = {}) {
     /* ---- đăng nhập ---- */
     ['GET', '/api/auth/status', async (p, b, ctx) => {
       const [prof, setup, members] = await Promise.all([store.profile(), auth.needsSetup(), auth.members()]);
-      return { setup, user: ctx.user, members, brand: { name: prof.name, theme: prof.theme, festival: prof.festival, avatar: prof.avatar || null } };
+      return { setup, user: ctx.user, members: members.map(({ perms, ...u }) => u), brand: { name: prof.name, theme: prof.theme, festival: prof.festival, avatar: prof.avatar || null } };
     }, PUBLIC_ROUTE],
     ['POST', '/api/auth/setup', async (p, b, ctx) => { const r = await auth.setup(b); setSession(ctx, r.token); return { user: r.user }; }, PUBLIC_ROUTE],
     ['POST', '/api/auth/login', async (p, b, ctx) => { const r = await auth.login(b, ctx.ip); setSession(ctx, r.token); return { user: r.user }; }, PUBLIC_ROUTE],
@@ -70,32 +86,50 @@ async function createApp(opts = {}) {
     /* ---- dữ liệu ---- */
     ['GET', '/api/state', async (p, b, ctx, st) => {
       const [s, members] = await Promise.all([st.state(), auth.members()]);
-      return { ...s, me: ctx.user, members };
+      const posts = await insight.ideas({ status: 'posted' }).catch(() => []);
+      const owner = ctx.user.role === 'owner';
+      return { ...redact(s, ctx.user.perms), me: ctx.user, members: owner ? members : members.map(({ perms, ...u }) => u),
+        posts: posts.map(i => ({ id: i.id, title: i.title, platform: i.platform })) };
     }],
     ['GET', '/api/export', (p, b, ctx, st) => {
+      ownerAny(ctx); // bản sao lưu chứa giá vốn, doanh thu và thông tin khách
       ctx.headers['Content-Disposition'] = `attachment; filename="crevia-${new Date().toISOString().slice(0, 10)}.json"`;
       return st.exportAll();
     }],
     ['POST', '/api/seed', (p, b, ctx, st) => st.seed()],
     ['PUT', '/api/profile', (p, b, ctx, st) => st.updateProfile(b)],
 
-    ['POST', '/api/stores', async (p, b, ctx, st) => ({ id: await st.createStore(b) })],
-    ['PUT', '/api/stores/:id', (p, b, ctx, st) => st.updateStore(p.id, b)],
-    ['DELETE', '/api/stores/:id', (p, b, ctx, st) => st.deleteStore(p.id)],
+    ['POST', '/api/stores', async (p, b, ctx, st) => { needMat(ctx); return { id: await st.createStore(b) }; }],
+    ['PUT', '/api/stores/:id', (p, b, ctx, st) => { needMat(ctx); return st.updateStore(p.id, b); }],
+    ['DELETE', '/api/stores/:id', (p, b, ctx, st) => { needMat(ctx); return st.deleteStore(p.id); }],
 
-    ['POST', '/api/materials', (p, b, ctx, st) => st.createMaterial(b)],
-    ['POST', '/api/materials/import', (p, b, ctx, st) => st.importMaterials(b.rows)],
-    ['PUT', '/api/materials/:id', (p, b, ctx, st) => st.updateMaterial(p.id, b)],
-    ['DELETE', '/api/materials/:id', (p, b, ctx, st) => st.deleteMaterial(p.id)],
-    ['POST', '/api/materials/:id/adjust', (p, b, ctx, st) => st.adjustMaterial(p.id, b.delta)],
+    ['POST', '/api/materials', (p, b, ctx, st) => { needMat(ctx); return st.createMaterial(b); }],
+    ['POST', '/api/materials/import', (p, b, ctx, st) => { needMat(ctx); return st.importMaterials(b.rows); }],
+    ['PUT', '/api/materials/:id', (p, b, ctx, st) => { needMat(ctx); return st.updateMaterial(p.id, b); }],
+    ['DELETE', '/api/materials/:id', (p, b, ctx, st) => { needMat(ctx); return st.deleteMaterial(p.id); }],
+    ['POST', '/api/materials/:id/adjust', (p, b, ctx, st) => { needMat(ctx); return st.adjustMaterial(p.id, b.delta); }],
 
-    ['POST', '/api/products', (p, b, ctx, st) => st.createProduct(b)],
-    ['PUT', '/api/products/:id', (p, b, ctx, st) => st.updateProduct(p.id, b)],
+    ['POST', '/api/products', (p, b, ctx, st) => { if (!ctx.user.perms.mat) delete b.recipe; return st.createProduct(b); }],
+    // Không được xem kho nguyên liệu thì không sửa công thức (giao diện không có danh sách nguyên liệu để chọn)
+    ['PUT', '/api/products/:id', (p, b, ctx, st) => { if (!ctx.user.perms.mat) delete b.recipe; return st.updateProduct(p.id, b); }],
     ['DELETE', '/api/products/:id', (p, b, ctx, st) => st.deleteProduct(p.id)],
-    ['POST', '/api/products/:id/make', (p, b, ctx, st) => st.makeProduct(p.id, b.n)],
+    ['POST', '/api/products/:id/make', (p, b, ctx, st) => st.makeProduct(p.id, b)],
+    /* ---- kho thành phẩm: màu/size, kiểm kho, mô tả đăng bán ---- */
+    ['POST', '/api/products/:id/variants', (p, b, ctx, st) => { needGoods(ctx); return st.addVariant(p.id, b); }],
+    ['PUT', '/api/variants/:id', (p, b, ctx, st) => { needGoods(ctx); return st.renameVariant(p.id, b); }],
+    ['DELETE', '/api/variants/:id', (p, b, ctx, st) => { needGoods(ctx); return st.deleteVariant(p.id); }],
+    ['POST', '/api/products/:id/check', (p, b, ctx, st) => { needGoods(ctx); return st.checkStock(p.id, b); }],
+    ['PUT', '/api/products/:id/sell-text', (p, b, ctx, st) => st.setSellText(p.id, b)],
 
-    ['POST', '/api/receipts', (p, b, ctx, st) => st.createReceipt(b)],
-    ['DELETE', '/api/receipts/:id', (p, b, ctx, st) => st.deleteReceipt(p.id)],
+    ['POST', '/api/receipts', (p, b, ctx, st) => { needMat(ctx); return st.createReceipt(b); }],
+    ['DELETE', '/api/receipts/:id', (p, b, ctx, st) => { needMat(ctx); return st.deleteReceipt(p.id); }],
+
+    /* ---- bán hàng: ai trong nhóm cũng tạo đơn và thu tiền được ---- */
+    ['POST', '/api/orders', (p, b, ctx, st) => st.createOrder(b)],
+    ['PUT', '/api/orders/:id', (p, b, ctx, st) => st.updateOrder(p.id, b)],
+    ['POST', '/api/orders/:id/advance', (p, b, ctx, st) => st.advanceOrder(p.id, b)],
+    ['POST', '/api/orders/:id/cancel', (p, b, ctx, st) => st.cancelOrder(p.id)],
+    ['PUT', '/api/payment', (p, b, ctx, st) => { ownerAny(ctx); return st.setPayment(b); }],
 
     ['POST', '/api/logs/:id/like', (p, b, ctx, st) => st.toggleLike(p.id)],
 
