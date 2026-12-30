@@ -705,10 +705,19 @@ html.fest-tet body{background:var(--p2)}
   .nav .plus:hover,.nav .plus:active{background:var(--ink);opacity:.9}
   .nl{display:inline;font-size:14.5px;font-weight:600}
   /* % của padding tính theo chiều rộng cả cửa sổ, nên trừ thêm 232px của menu */
-  .scroll{margin-left:232px;padding-bottom:48px;padding-inline:max(24px,calc((100% - 232px - 760px)/2))}
-  .scroll.wide{padding-inline:max(32px,calc((100% - 232px - 1180px)/2))}
-  .page{left:232px;padding-inline:max(24px,calc((100% - 232px - 760px)/2))}
-  .page.wide{padding-inline:max(32px,calc((100% - 232px - 1180px)/2))}
+  /* Lề hai bên tính theo chiều rộng cửa sổ (app phủ kín cửa sổ nên 100vw = chiều rộng app) */
+  .app{--pad:max(24px,calc((100vw - 232px - 760px)/2))}
+  .app:has(> .scroll.wide){--pad:max(32px,calc((100vw - 232px - 1180px)/2))}
+  .app:has(> .nav) .scroll{margin-left:232px}
+  .scroll{padding-bottom:48px;padding-inline:var(--pad)}
+  .page{left:232px;padding-inline:var(--pad)}
+  .page.wide{--pad:max(32px,calc((100vw - 232px - 1180px)/2))}
+  /* Màn đăng nhập (chưa có menu): cột giữa hẹp */
+  .app:not(:has(> .nav)){--pad:max(24px,calc((100vw - 480px)/2))}
+  /* Ảnh bìa phủ hết chiều ngang vùng nội dung, cao theo chiều rộng màn hình */
+  .scroll>.cover{margin-inline:calc(-1 * var(--pad))}
+  .scroll>.cover.cover-s{height:clamp(120px,13vw,240px)}
+  .app:not(:has(> .nav)) .scroll>.cover{height:clamp(170px,18vw,300px)!important}
   .sheet{left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:min(620px,calc(100% - 48px));max-height:86vh;
     border-radius:24px;padding:22px 28px 28px;animation:fade .2s;box-shadow:0 30px 80px -20px rgba(0,0,0,.3)}
   .sheet.s2{max-height:80vh;width:min(560px,calc(100% - 64px))}
