@@ -7,10 +7,25 @@
 const SL = {filter:'all', f:null, batch:{}, check:null, reason:'Hỏng khi làm'};
 const can = k => !!S?.me?.perms?.[k];
 const O_ST = {cho:['Chờ tiền','st-cho'], lam:['Đang làm','st-lam'], da:['Cần gửi','st-da'], gui:['Đã gửi','st-gui'], huy:['Đã hủy','st-huy']};
-const CHANNELS = ['TikTok','Instagram','Facebook','Threads','Gặp trực tiếp','Khác'];
-const CH_CODE = {TikTok:'TT', Instagram:'IG', Facebook:'FB', Threads:'TH', 'Gặp trực tiếp':'GT', 'Khác':'—'};
-const CARRIERS = ['GHTK','GHN','Viettel Post','Grab / Ahamove','Khách tự lấy','Khác'];
-const DUES = ['Sớm nhất','Trước 31/12','Trước Tết'];
+const CHANNELS = ['TikTok','Instagram','Facebook','Threads','Shopee','Gặp trực tiếp','Khác'];
+const CH_CODE = {TikTok:'TT', Instagram:'IG', Facebook:'FB', Threads:'TH', Shopee:'SP', 'Gặp trực tiếp':'GT', 'Khác':'—'};
+const CARRIERS = ['GHTK','GHN','Viettel Post','SPX Express (Shopee)','Grab / Ahamove','Khách tự lấy','Khác'];
+const SLOTS = {sang:'Sáng (8–12h)', chieu:'Chiều (13–17h)', toi:'Tối (18–21h)'};
+/* ---- hẹn giao theo ngày ---- */
+const isoDay = (add=0) => { const d=new Date(); d.setDate(d.getDate()+add); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+function dueLabel(o, short, abs){ // "Hôm nay · Chiều (13–17h)", "T6, 03/01 · Sáng (8–12h)"; abs = luôn ghi thứ, ngày (để lưu)
+  if(!o.deliver_date) return o.deliver_by||'';
+  const [y,m,d]=o.deliver_date.split('-').map(Number), dt=new Date(y,m-1,d), diff=abs?99:Math.round((dt-new Date(new Date().toDateString()))/864e5);
+  const day=diff===0?'Hôm nay':diff===1?'Ngày mai':diff===-1?'Hôm qua':`${['CN','T2','T3','T4','T5','T6','T7'][dt.getDay()]}, ${String(d).padStart(2,'0')}/${String(m).padStart(2,'0')}`;
+  const sl=o.deliver_slot?SLOTS[o.deliver_slot]:''; return short&&sl?`${day} · ${sl.split(' ')[0]}`:sl?`${day} · ${sl}`:day;
+}
+// Đơn chưa gửi có hẹn giao: quá hẹn / hôm nay / ngày mai / 7 ngày tới
+function dueGroups(){
+  const t=isoDay(0), t1=isoDay(1), t7=isoDay(7), open=(S.orders||[]).filter(o=>['cho','lam','da'].includes(o.status)&&o.deliver_date);
+  const by=f=>open.filter(f).sort((a,b)=>(a.deliver_date+a.deliver_slot).localeCompare(b.deliver_date+b.deliver_slot));
+  return {late:by(o=>o.deliver_date<t), today:by(o=>o.deliver_date===t), tomorrow:by(o=>o.deliver_date===t1), week:by(o=>o.deliver_date>t1&&o.deliver_date<=t7)};
+}
+const dueCount = () => { const g=dueGroups(); return g.late.length+g.today.length+g.tomorrow.length; };
 const READY_BY = ['3 ngày','1 tuần','2 tuần'];
 const PAYN = {ck:'Chuyển khoản', cash:'Tiền mặt', cod:'COD (thu khi giao)'};
 const LOSS = ['Hỏng khi làm','Tặng khách','Làm mẫu chụp ảnh','Thất lạc'];
@@ -174,7 +189,8 @@ function vSales(){
   const owed=os.filter(o=>o.status!=='huy').reduce((t,o)=>t+owedOf(o),0), ship=os.filter(o=>o.status==='da').length;
   const F=[['all','Tất cả'],['cho','Chờ tiền'],['lam','Đang làm'],['da','Cần gửi'],['gui','Đã gửi']].concat(os.some(o=>o.status==='huy')?[['huy','Đã hủy']]:[]);
   const shown=os.filter(o=>SL.filter==='all'?o.status!=='huy':o.status===SL.filter);
-  const bar=topbar('Bán hàng', isOwner()?`<button class="icon-btn" onclick="openPaymentForm()" aria-label="Mã QR nhận tiền">${icQr(20)}</button>`:'')+salesTabs();
+  const dn=dueCount();
+  const bar=topbar('Bán hàng', `<button class="icon-btn bell" onclick="openDue()" aria-label="Nhắc giao hàng">${icBell(20)}${dn?`<i>${dn}</i>`:''}</button>${isOwner()?`<button class="icon-btn" onclick="openPaymentForm()" aria-label="Mã QR nhận tiền">${icQr(20)}</button>`:''}`)+salesTabs();
   if(SL.tab==='pl'&&can('reports')) return bar+vPL();
   return `${bar}
   <div class="sl-sum">
@@ -189,13 +205,13 @@ function orderRow(o){
   const [lb,cls]=O_ST[o.status], w=owedOf(o);
   return `<button class="sl-orow" onclick="openOrder('${o.id}')">
     <div class="sl-oh"><b>#${o.num} · ${esc(o.customer||'Khách lẻ')}</b><span class="sl-ch">${esc(CH_CODE[o.channel]||'')}</span><small>${shortAgo(o.created)}</small></div>
-    <div class="sl-oi">${o.kind==='custom'?'<span class="sl-tag">Đặt làm</span> ':''}${esc(o.items.map(i=>`${i.qty} × ${i.name}`).join(', '))}</div>
+    <div class="sl-oi">${o.kind==='custom'?'<span class="sl-tag">Đặt làm</span> ':''}${o.deliver_date&&['cho','lam','da'].includes(o.status)?`<span class="sl-due ${o.deliver_date<=isoDay(0)?'now':o.deliver_date===isoDay(1)?'soon':''}">${ic.clock(12)} ${esc(dueLabel(o,true))}</span> `:''}${esc(o.items.map(i=>`${i.qty} × ${i.name}`).join(', '))}</div>
     <div class="sl-of"><b>${money(o.total)}</b><span class="warn">${w&&o.status!=='huy'?(o.status==='gui'?`thu hộ ${moneyShort(w)}`:`còn ${moneyShort(w)}`):''}</span><span class="sl-st ${cls}">${lb}</span></div></button>`;
 }
 
 /* ---------------- tạo đơn ---------------- */
 function openOrderForm(pre={}){
-  SL.f={kind:'ready', qty:{}, channel:'TikTok', idea:'', customer:'', phone:'', profile_url:'', address:'', carrier:'GHTK', deliver_by:'Sớm nhất',
+  SL.f={kind:'ready', qty:{}, own:[], channel:'TikTok', idea:'', customer:'', phone:'', profile_url:'', address:'', carrier:'GHTK', deliver_by:'Sớm nhất', deliver_date:'', deliver_slot:'',
     ship_payer:'customer', ship_fee:30000, discount:'', deposit:0, pay:'ck', note:'', ready_by:'1 tuần', ...pre};
   U.anim=true; U.sheet=null; U.page=orderFormPage; render();
 }
@@ -213,7 +229,7 @@ function orderLines(){
   return out;
 }
 function orderMoney(){
-  const f=SL.f, lines=orderLines(), sub=lines.reduce((t,l)=>t+(f.qty[l.key]||0)*l.p.price,0);
+  const f=SL.f, lines=orderLines(), own=f.kind==='custom'?f.own:[], sub=lines.reduce((t,l)=>t+(f.qty[l.key]||0)*l.p.price,0)+own.reduce((t,x)=>t+x.qty*x.price,0);
   const disc=Math.min(sub,Math.max(0,parseInt(f.discount,10)||0)), total=sub-disc, up=upfront({total,deposit:f.deposit,pay:f.pay});
   return {lines, sub, disc, total, up};
 }
@@ -227,7 +243,7 @@ function sumBlock(){
 }
 function sumRefresh(){ const b=$('#sumBlock'); if(b) b.outerHTML=sumBlock(); }
 function orderFormPage(){
-  const f=SL.f, m=orderMoney(), n=Object.values(f.qty).reduce((t,x)=>t+x,0), custom=f.kind==='custom';
+  const f=SL.f, custom=f.kind==='custom', m=orderMoney(), n=Object.values(f.qty).reduce((t,x)=>t+x,0)+(custom?f.own.reduce((t,x)=>t+x.qty,0):0);
   const posts=S.posts||[];
   return `<div class="page"><div class="topbar"><button class="icon-btn" onclick="U.page=null;render()" aria-label="Quay lại">${ic.back(20)}</button><h1>Đơn mới</h1></div>
   <div class="sl-form">
@@ -237,7 +253,11 @@ function orderFormPage(){
     <div class="sl-h">Món</div>
     ${m.lines.length?m.lines.map(l=>{const q=f.qty[l.key]||0;return `<div class="sl-step"><span>${esc(l.p.name)}${l.v?.name?` · ${esc(l.v.name)}`:''}<small>${money(l.p.price)}${!custom&&l.v&&l.v.stock!=null?` · còn ${l.max}`:''}${!custom&&!l.v?' · chưa có hàng':''}</small></span>
       ${l.max>0||q?stepper(`SL.f.qty['${l.key}']`,q,0,l.max):'<small class="muted">hết</small>'}</div>`}).join(''):`<div class="note">Chưa có thành phẩm. Tạo thành phẩm trước ở Kho.</div>`}
-    ${custom?`<div class="f" style="margin-top:12px"><label>Yêu cầu riêng</label><textarea class="in" rows="2" maxlength="500" placeholder="VD: màu đỏ đô, hộp ghi 'Tặng mẹ'" oninput="SL.f.note=this.value">${esc(f.note)}</textarea></div>
+    ${custom?`<div class="sl-h" style="margin-top:14px">Món riêng <small class="muted" style="font-weight:500">không có sẵn trong danh sách</small></div>
+      ${f.own.map((x,i)=>`<div class="sl-step"><span>${esc(x.name)}<small>${money(x.price)}${x.recipe.length?` · ${x.recipe.length} nguyên liệu`:' · chưa chọn nguyên liệu'}${x.save?' · lưu thành thành phẩm':''}</small></span>
+        <div style="display:flex;gap:6px;align-items:center">${stepper(`SL.f.own[${i}].qty`,x.qty,1,999)}<button type="button" class="mini-btn" onclick="openOwnItem(${i})">Sửa</button></div></div>`).join('')}
+      <button type="button" class="ghost" style="margin-top:8px" onclick="openOwnItem()">${ic.plus(16)} Thêm món riêng</button>
+      <div class="f" style="margin-top:12px"><label>Yêu cầu riêng</label><textarea class="in" rows="2" maxlength="500" placeholder="VD: màu đỏ đô, hộp ghi 'Tặng mẹ'" oninput="SL.f.note=this.value">${esc(f.note)}</textarea></div>
       <div class="f"><label>Hẹn xong</label>${chipRow('ready_by',READY_BY)}</div>`:''}
 
     <div class="sl-h">Khách</div>
@@ -249,7 +269,11 @@ function orderFormPage(){
 
     <div class="sl-h">Giao hàng</div>
     <div class="f"><label>Đơn vị giao</label>${chipRow('carrier',CARRIERS)}</div>
-    <div class="f"><label>Hẹn giao</label>${chipRow('deliver_by',DUES)}</div>
+    <div class="f"><label>Hẹn giao</label><div class="chips sl-chips"><button type="button" class="chip ${!f.deliver_date?'on':''}" onclick="SL.f.deliver_date='';SL.f.deliver_slot='';render()">Sớm nhất</button>
+      ${[[0,'Hôm nay'],[1,'Ngày mai']].map(([d,l])=>`<button type="button" class="chip ${f.deliver_date===isoDay(d)?'on':''}" onclick="SL.f.deliver_date='${isoDay(d)}';render()">${l}</button>`).join('')}
+      <label class="chip sl-datechip ${f.deliver_date&&f.deliver_date>isoDay(1)?'on':''}">${f.deliver_date&&f.deliver_date>isoDay(1)?esc(dueLabel({deliver_date:f.deliver_date})):'Chọn ngày…'}<input type="date" min="${isoDay(0)}" value="${esc(f.deliver_date)}" onchange="SL.f.deliver_date=this.value;render()"></label></div>
+      ${f.deliver_date?`<div class="chips sl-chips" style="margin-top:6px">${[['','Giờ nào cũng được'],...Object.entries(SLOTS)].map(([k,l])=>`<button type="button" class="chip ${f.deliver_slot===k?'on':''}" onclick="fset('deliver_slot','${k}')">${l}</button>`).join('')}</div>
+        <div class="sl-hint">App nhắc trước 1 ngày và sáng ngày giao (trong app và thông báo trên điện thoại nếu đã bật).</div>`:''}</div>
     ${f.carrier!=='Khách tự lấy'?`<div class="f"><label>Phí ship</label>${chipRow('ship_payer',['customer','shop'],['Khách trả','Shop chịu'])}${f.ship_payer==='shop'?`<div style="margin-top:6px">${fin('ship_fee','30000','number',9)}</div>`:''}</div>`:''}
 
     <div class="sl-h">Thanh toán</div>
@@ -262,13 +286,92 @@ function orderFormPage(){
   </div></div>`;
 }
 async function saveOrder(btn){btn.disabled=true;
-  const f=SL.f, items=Object.entries(f.qty).filter(([,q])=>q>0).map(([k,qty])=>{const [p,v]=k.split(':');return {p,v:v||null,qty}});
+  const f=SL.f, items=Object.entries(f.qty).filter(([,q])=>q>0).map(([k,qty])=>{const [p,v]=k.split(':');return {p,v:v||null,qty}})
+    .concat(f.kind==='custom'?f.own.map(x=>({name:x.name, price:x.price, qty:x.qty, recipe:x.recipe, save:x.save, minutes:x.minutes})):[]);
   const body={kind:f.kind, items, channel:f.channel, idea_id:f.idea||null, customer:f.customer, phone:f.phone, profile_url:f.profile_url.trim(),
-    address:f.carrier==='Khách tự lấy'?'':f.address, carrier:f.carrier, deliver_by:f.deliver_by, ship_payer:f.carrier==='Khách tự lấy'?'customer':f.ship_payer,
+    address:f.carrier==='Khách tự lấy'?'':f.address, carrier:f.carrier, deliver_by:f.deliver_date?dueLabel(f,false,true):'Sớm nhất', deliver_date:f.deliver_date, deliver_slot:f.deliver_date?f.deliver_slot:'', ship_payer:f.carrier==='Khách tự lấy'?'customer':f.ship_payer,
     ship_fee:parseInt(f.ship_fee,10)||0, discount:parseInt(f.discount,10)||0, deposit:f.deposit, pay:f.pay, note:f.note, ready_by:f.kind==='custom'?f.ready_by:''};
   let r; const ok=await act(async()=>{r=await api('POST','/api/orders',body)},'Đã tạo đơn');
   if(ok){ U.view='sales'; SL.filter='all'; U.anim=true; U.page=()=>orderPage(r.id); render(); } else btn.disabled=false;
 }
+
+/* ---------------- món riêng của đơn đặt làm ---------------- */
+function openOwnItem(i){
+  const x=i!=null?SL.f.own[i]:null;
+  SL.own={i, name:x?.name||'', price:x?.price||'', qty:x?.qty||1, recipe:(x?.recipe||[]).map(r=>({...r})), save:!!x?.save, minutes:x?.minutes||''};
+  sheet(ownItemSheet);
+}
+function ownItemSheet(){
+  const d=SL.own, cost=d.recipe.reduce((t,r)=>t+(mat(r.m)?.price||0)*(Number(r.q)||0),0);
+  const opts=sel=>S.materials.map(m=>`<option value="${m.id}" ${m.id===sel?'selected':''}>${esc(m.emoji)} ${esc(m.name)} (${esc(m.unit)})</option>`).join('');
+  return `<h2>${d.i!=null?'Sửa món riêng':'Thêm món riêng'}</h2><div class="lead">Món làm theo yêu cầu, chưa có trong danh sách thành phẩm. Chọn nguyên liệu cho <b>1 món</b> để app trừ kho khi bấm "Làm xong".</div>
+  <div class="f"><label>Tên món</label><input class="in" maxlength="120" value="${esc(d.name)}" placeholder="VD: Túi lụa thêu tên" oninput="SL.own.name=this.value"></div>
+  <div class="f2"><div class="f"><label>Giá bán 1 món (đ)</label><input class="in" type="number" min="0" value="${esc(d.price)}" oninput="SL.own.price=this.value;ownCost()"></div>
+    <div class="f"><label>Số lượng</label><input class="in" type="number" min="1" max="999" value="${d.qty}" oninput="SL.own.qty=this.value"></div></div>
+  <div class="sl-h">Nguyên liệu cho 1 món</div>
+  ${S.materials.length?d.recipe.map((r,k)=>`<div class="f2 own-r"><select class="in" onchange="SL.own.recipe[${k}].m=this.value;ownCost()">${opts(r.m)}</select>
+    <div style="display:flex;gap:6px"><input class="in" type="number" min="0" step="any" value="${esc(r.q)}" placeholder="SL" oninput="SL.own.recipe[${k}].q=this.value;ownCost()"><button type="button" class="mini-btn" onclick="SL.own.recipe.splice(${k},1);U.sheet=ownItemSheet;render()" aria-label="Bỏ">${ic.x(14)}</button></div></div>`).join('')
+    +`<button type="button" class="ghost" onclick="SL.own.recipe.push({m:S.materials[0].id,q:''});render()">${ic.plus(16)} Thêm nguyên liệu</button>`
+    :'<div class="note">Kho chưa có nguyên liệu. Món vẫn tạo được nhưng app sẽ không trừ kho.</div>'}
+  <div class="sl-money" id="ownCost"><div><span>Giá vốn nguyên liệu / món</span><b>${money(cost)}</b></div>${Number(d.price)?`<div><span>Lãi / món (chưa tính công)</span><b>${money(Number(d.price)-cost)}</b></div>`:''}</div>
+  <label class="chk"><input type="checkbox" ${d.save?'checked':''} onchange="SL.own.save=this.checked;render()"> Lưu thành thành phẩm để bán lại sau</label>
+  ${d.save?`<div class="f"><label>Thời gian làm 1 món (phút)</label><input class="in" type="number" min="0" value="${esc(d.minutes)}" placeholder="VD: 45" oninput="SL.own.minutes=this.value"></div>`:''}
+  <button class="primary" onclick="saveOwnItem()">${ic.check(18)} ${d.i!=null?'Lưu':'Thêm vào đơn'}</button>
+  ${d.i!=null?`<button class="del" onclick="SL.f.own.splice(${d.i},1);closeSheet()">Bỏ món này</button>`:''}`;
+}
+function ownCost(){const el=$('#ownCost'); if(!el) return; const d=SL.own, c=d.recipe.reduce((t,r)=>t+(mat(r.m)?.price||0)*(Number(r.q)||0),0);
+  el.innerHTML=`<div><span>Giá vốn nguyên liệu / món</span><b>${money(c)}</b></div>${Number(d.price)?`<div><span>Lãi / món (chưa tính công)</span><b>${money(Number(d.price)-c)}</b></div>`:''}`;}
+function saveOwnItem(){
+  const d=SL.own, name=d.name.trim(), price=Math.max(0,parseInt(d.price,10)||0), qty=Math.min(999,Math.max(1,parseInt(d.qty,10)||1));
+  if(!name) return toast('Nhập tên món');
+  const recipe=d.recipe.map(r=>({m:r.m,q:Number(r.q)})).filter(r=>r.m&&r.q>0);
+  const item={name, price, qty, recipe, save:d.save, minutes:d.save?Math.max(0,parseInt(d.minutes,10)||0):0};
+  if(d.i!=null) SL.f.own[d.i]=item; else SL.f.own.push(item);
+  closeSheet();
+}
+
+/* ---------------- nhắc giao hàng: danh sách + bật thông báo ---------------- */
+const icBell = s => I('<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>', s);
+function openDue(){ sheet(dueSheet); pushState().then(()=>{ if(U.sheet===dueSheet) render(); }); }
+function dueSheet(){
+  const g=dueGroups(), row=o=>`<button class="due-row" onclick="closeSheet();openOrder('${o.id}')"><b>#${o.num} · ${esc(o.customer||'Khách lẻ')}</b><span>${esc(dueLabel(o))}</span><small>${esc(o.items.map(i=>`${i.qty} × ${i.name}`).join(', '))}</small><em class="sl-st ${O_ST[o.status][1]}">${O_ST[o.status][0]}</em></button>`;
+  const grp=(t,l,cls='')=>l.length?`<div class="sl-h ${cls}">${t} · ${l.length}</div>${l.map(row).join('')}`:'';
+  const P=SL.push||{};
+  return `<h2>Nhắc giao hàng</h2><div class="lead">Đơn chưa gửi có hẹn ngày giao. App nhắc trước 1 ngày và sáng ngày giao.</div>
+  ${grp('Quá hẹn',g.late,'warn')}${grp('Hôm nay',g.today)}${grp('Ngày mai',g.tomorrow)}${grp('7 ngày tới',g.week)}
+  ${!g.late.length&&!g.today.length&&!g.tomorrow.length&&!g.week.length?'<div class="empty" style="padding:18px 0">Chưa có đơn nào hẹn giao trong 7 ngày tới.</div>':''}
+  <div class="sl-h">Thông báo trên máy này</div>
+  <div class="push-box">${P.state==='on'?`<b>${ic.check(16)} Đang bật</b><span>Mỗi sáng 7:00 máy này nhận thông báo các đơn giao hôm nay và ngày mai.</span>
+      <div class="f2"><button class="ghost" onclick="pushTest(this)">Gửi thử</button><button class="ghost" onclick="pushOff(this)">Tắt</button></div>`
+    :P.state==='denied'?`<b>Máy này đang chặn thông báo</b><span>Mở cài đặt của trình duyệt (hoặc Cài đặt → Thông báo trên iPhone), cho phép thông báo cho Crevia rồi mở lại trang này.</span>`
+    :P.state==='ios'?`<b>Cần thêm app vào màn hình chính</b><span>Trên iPhone, thông báo chỉ chạy khi mở Crevia từ màn hình chính: bấm nút Chia sẻ trong Safari → "Thêm vào MH chính", rồi mở app từ biểu tượng đó và bật ở đây.</span>`
+    :P.state==='unsupported'?`<b>Trình duyệt này chưa hỗ trợ thông báo</b><span>Dùng Chrome (Android, máy tính) hoặc Safari trên iPhone đã thêm vào màn hình chính.</span>`
+    :`<span>Nhận thông báo ngay cả khi không mở app.</span><button class="primary" onclick="pushOn(this)">${icBell(18)} Bật thông báo trên máy này</button>`}</div>`;
+}
+const b64u = s => { const p='='.repeat((4-s.length%4)%4), r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from(r,c=>c.charCodeAt(0)); };
+async function pushState(){
+  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)&&!(matchMedia('(display-mode: standalone)').matches||navigator.standalone);
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)) SL.push={state:ios?'ios':'unsupported'};
+  else if(Notification.permission==='denied') SL.push={state:'denied'};
+  else { const reg=await navigator.serviceWorker.getRegistration(); const sub=reg&&await reg.pushManager.getSubscription(); SL.push={state:sub&&Notification.permission==='granted'?'on':'off'}; }
+  return SL.push;
+}
+async function pushOn(btn){btn.disabled=true;
+  try{
+    if(await Notification.requestPermission()!=='granted'){ await pushState(); render(); return; }
+    const reg=await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready;
+    const {key}=await api('GET','/api/push/key');
+    const sub=await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(key)});
+    await api('POST','/api/push/subscribe',sub.toJSON()); toast('Đã bật thông báo nhắc giao hàng');
+  }catch(e){ toast('Chưa bật được thông báo: '+e.message); }
+  await pushState(); render();
+}
+async function pushOff(btn){btn.disabled=true;
+  const reg=await navigator.serviceWorker.getRegistration(), sub=reg&&await reg.pushManager.getSubscription();
+  if(sub){ await api('POST','/api/push/unsubscribe',{endpoint:sub.endpoint}).catch(()=>{}); await sub.unsubscribe(); }
+  toast('Đã tắt thông báo trên máy này'); await pushState(); render();
+}
+async function pushTest(btn){btn.disabled=true; await act(async()=>{const r=await api('POST','/api/push/test'); if(!r.sent) throw new Error('Không gửi được tới máy này, thử tắt rồi bật lại');},'Đã gửi thử, kiểm tra thông báo trên máy'); btn.disabled=false;}
 
 /* ---------------- chi tiết đơn ---------------- */
 function openOrder(id){U.anim=true;U.page=()=>orderPage(id);render()}
@@ -300,7 +403,7 @@ function orderPage(id){
       <div class="sl-hint">${o.deposit?`Cọc ${o.deposit}% (chuyển khoản) · còn lại ${PAYN[o.pay].toLowerCase()}`:PAYN[o.pay]}${o.payments.length?' · '+o.payments.map(p=>`${moneyShort(p.amount)} ${shortAgo(p.ts)}`).join(', '):''}</div></div>
 
     <div class="sl-h">Món ${o.kind==='custom'?'<span class="sl-tag">Đặt làm</span>':''}</div>
-    ${o.items.map(i=>`<div class="sl-line"><span>${i.qty} × ${esc(i.name)}</span><b>${money(i.qty*i.price)}</b></div>`).join('')}
+    ${o.items.map(i=>`<div class="sl-line"><span>${i.qty} × ${esc(i.name)}${i.own?' <span class="sl-tag">món riêng</span>':''}</span><b>${money(i.qty*i.price)}</b></div>`).join('')}
     ${o.note?`<div class="note"><b>Yêu cầu riêng:</b> ${esc(o.note)}${o.ready_by?` · hẹn xong ${esc(o.ready_by)}`:''}</div>`:''}
 
     <div class="sl-h">Khách <a class="sl-edit" onclick="openOrderEdit('${o.id}')">Sửa</a></div>
@@ -309,7 +412,7 @@ function orderPage(id){
       ${o.address?`<div>${ic.pin(14)} ${esc(o.address)}</div>`:''}
       ${url?`<div><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Trang của khách ↗</a></div>`:''}
       ${post?`<div class="sl-hint">Xem bài: ${esc(post.title)}</div>`:''}
-      <div class="sl-hint">${esc(o.carrier)} · ${esc(o.deliver_by)}${o.ship_payer==='shop'?' · shop chịu ship':''}${o.track?` · mã ${esc(o.track)}`:''}</div></div>
+      <div class="sl-hint">${esc(o.carrier)} · ${o.deliver_date?`giao ${esc(dueLabel(o))}`:esc(o.deliver_by)}${o.ship_payer==='shop'?' · shop chịu ship':''}${o.track?` · mã ${esc(o.track)}`:''}</div></div>
     ${nx?.track?`<div class="f" style="margin-top:10px"><label>Mã vận đơn (nếu có)</label><input class="in" id="trackIn" maxlength="60" value="${esc(o.track)}" placeholder="VD: GHTK123456"></div>`:''}
 
     <div class="sl-h">Tiến độ</div>
@@ -343,11 +446,13 @@ function openOrderEdit(id){const o=S.orders.find(x=>x.id===id);
     <div class="f"><label>Địa chỉ giao</label><input class="in" name="address" maxlength="300" value="${esc(o.address)}"></div>
     <div class="f"><label>Link trang khách</label><input class="in" name="profile_url" type="url" maxlength="300" value="${esc(o.profile_url)}"></div>
     <div class="f2"><div class="f"><label>Đơn vị giao</label><select class="in" name="carrier">${CARRIERS.map(c=>`<option ${c===o.carrier?'selected':''}>${c}</option>`).join('')}</select></div>
-      <div class="f"><label>Hẹn giao</label><input class="in" name="deliver_by" maxlength="40" value="${esc(o.deliver_by)}"></div></div>
+      <div class="f"><label>Ngày giao</label><input class="in" name="deliver_date" type="date" value="${esc(o.deliver_date||'')}"></div></div>
+    <div class="f"><label>Khung giờ giao</label><select class="in" name="deliver_slot"><option value="">Giờ nào cũng được</option>${Object.entries(SLOTS).map(([k,l])=>`<option value="${k}" ${o.deliver_slot===k?'selected':''}>${l}</option>`).join('')}</select></div>
     <div class="f"><label>Mã vận đơn</label><input class="in" name="track" maxlength="60" value="${esc(o.track)}"></div>
     ${o.kind==='custom'?`<div class="f"><label>Yêu cầu riêng</label><textarea class="in" name="note" rows="2" maxlength="500">${esc(o.note)}</textarea></div><div class="f"><label>Hẹn xong</label><input class="in" name="ready_by" maxlength="40" value="${esc(o.ready_by)}"></div>`:''}
     <button class="primary">${ic.check(18)} Lưu</button></form>`)}
 async function saveOrderEdit(e,id){e.preventDefault();const form=e.target,b=Object.fromEntries(new FormData(form));
+  if(!b.deliver_date) b.deliver_slot=''; b.deliver_by=b.deliver_date?dueLabel(b,false,true):(S.orders.find(x=>x.id===id).deliver_date?'Sớm nhất':S.orders.find(x=>x.id===id).deliver_by);
   await submitting(form,async()=>{ if(await act(()=>api('PUT',`/api/orders/${id}`,b),'Đã lưu')) closeSheet(); });}
 
 /* ---------------- mã QR nhận tiền của shop (chủ xưởng) ---------------- */

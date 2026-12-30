@@ -31,13 +31,19 @@
       ]
     },
     {
-      "source": "/(index.html|app.js|insight.js|sales.js|finance.js|brand.js|tet.js|styles.css)?",
+      "source": "/(index.html|app.js|insight.js|sales.js|finance.js|brand.js|tet.js|styles.css|sw.js)?",
       "headers": [
         {
           "key": "Cache-Control",
           "value": "no-cache"
         }
       ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/remind",
+      "schedule": "0 0 * * *"
     }
   ]
 }

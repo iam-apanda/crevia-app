@@ -23,16 +23,17 @@ Quản lý nguyên liệu, thành phẩm, hóa đơn và kế hoạch làm đồ
    - **Kho › Nguyên liệu:** tồn kho từng nguyên liệu. Nút **＋** để thêm. Bấm vào một nguyên liệu để sửa, cộng/trừ nhanh, xem đã dùng ở thành phẩm nào.
    - **Kho › Thành phẩm:** tồn theo màu/size, gợi ý món nên làm thêm. Bấm một món để **Làm xong 1 lô** (cộng kho thành phẩm, trừ nguyên liệu), **Kiểm kho / hàng lỗi**, **Đăng bán nhanh** (chép mô tả + màu còn hàng + giá).
    - **Bán hàng › Đơn hàng:** tạo đơn khi khách chốt, theo dõi Chờ tiền → Đang làm → Cần gửi → Đã gửi, gửi QR chuyển khoản cho khách.
-   - **Bán hàng › Lãi lỗ** (chủ xưởng và thành viên được bật quyền báo cáo): lãi tuần / tháng / quý, tiền đi đâu, lãi theo món, chi phí cố định, khoản chi, tải CSV. Từ đây mở **Định giá & dự báo lãi**.
+   - **Bán hàng › Lãi lỗ** (chủ xưởng và thành viên được bật quyền báo cáo): lãi tuần / tháng / quý / cả năm, tổng doanh thu, tiền đi đâu, lãi theo món, chi phí cố định, khoản chi, tải CSV. Từ đây mở **Định giá & dự báo lãi**.
    - **Công thức thành phẩm:** khai báo nguyên liệu cần cho 1 sản phẩm và thời gian làm. Thiếu nguyên liệu trong kho thì chọn **＋ Nguyên liệu mới…** (hoặc bấm **Tạo nguyên liệu mới**): một bảng mở chồng lên, lưu xong bạn quay lại thành phẩm với nguyên liệu đã chọn sẵn, không phải nhập lại gì.
    - **Hóa đơn:** **Chụp ảnh** (mở camera) hoặc **Thư viện** (chọn ảnh có sẵn), chọn nơi mua, nhập số lượng và đơn giá. Lưu hóa đơn thì kho tự cộng.
    - **Lãi lỗ** (Bán hàng › Lãi lỗ):
-  - Chọn **Tuần này / Tháng này / Quý này** (theo giờ trên điện thoại). Lãi của kỳ, biên lãi, so với kỳ trước, biểu đồ doanh thu (7 ngày, 6 tháng hoặc 4 quý).
+  - Chọn **Tuần này / Tháng này / Quý này / Cả năm** (theo giờ trên điện thoại). Lãi của kỳ, biên lãi, so với kỳ trước, biểu đồ doanh thu (7 ngày, 6 tháng, 4 quý hoặc 12 tháng của năm). Cột bên phải mở đầu bằng **Tổng doanh thu** của kỳ (số đơn, trung bình mỗi đơn, so với kỳ trước).
   - Doanh thu tính theo đơn tạo trong kỳ, trừ đơn hủy, đã trừ giảm giá. Giá vốn là giá nguyên liệu lúc tạo đơn.
   - **Tiền đi đâu:** giá vốn nguyên liệu, bao bì, ship shop chịu, quảng cáo, hàng hỏng / thất lạc, phí sàn & khác, chi phí cố định.
   - **Lãi theo từng món:** doanh thu − giá vốn − phần bao bì, ship, quảng cáo chia theo doanh thu từng món. App chỉ ra món lãi thấp nhất.
-  - **Chi phí cố định:** khoản trả đều hằng tháng (chỗ làm, điện nước, phần mềm…). Báo cáo tuần tính 7/30, quý tính 3 tháng.
+  - **Chi phí cố định:** khoản trả đều hằng tháng (chỗ làm, điện nước, phần mềm…). Báo cáo tuần tính 7/30, quý tính 3 tháng, cả năm tính số tháng đã qua (gồm tháng này).
   - **Khoản chi:** Quảng cáo, Bao bì, Ship, Dụng cụ, Phí sàn / khác. Bật "Lặp lại hằng tháng" thì khoản đó thành chi phí cố định. Ship shop chịu và hàng hỏng khi kiểm kho do app tự ghi.
+  - **Nhập CSV** (nút cạnh "+ Thêm" ở Chi phí cố định và Khoản chi): tải file mẫu, điền bằng Excel / Google Sheets, lưu CSV (UTF-8) rồi chọn file. Chi phí cố định: `ten_khoan, so_tien_thang, ngay_tra`, trùng tên thì cập nhật. Khoản chi: `ngay, loai, so_tien, ghi_chu`, dòng trùng hệt khoản đã có thì bỏ qua. App báo dòng nào bị bỏ qua và vì sao.
   - **Tải báo cáo (CSV):** tải file về máy, mở bằng Excel hoặc Google Sheets. App không tự gửi báo cáo đi đâu.
 - **Định giá & dự báo lãi** (từ Lãi lỗ hoặc nút "Định giá món này" ở trang thành phẩm):
   - Vốn 1 món = nguyên liệu + bao bì (nhập ở form thành phẩm) + công (số phút × giá công/giờ).
@@ -112,6 +113,8 @@ Tab **Xu hướng** cần thêm 2 khóa trong **Vercel → Settings → Environm
 | `ANTHROPIC_API_KEY` | Có | platform.claude.com → **API Keys**. Dùng để gợi ý từ khóa và phân tích. |
 | `INSIGHT_MONTHLY_USD` | Không | Giới hạn chi phí Apify mỗi tháng (USD), mặc định `5`. App chặn lượt quét làm vượt mức này. |
 | `INSIGHT_PUBLIC_URL` + `INSIGHT_HOOK_SECRET` | Không | Địa chỉ app (VD `https://crevia-app.vercel.app`) và một chuỗi ngẫu nhiên dài. Có 2 biến này thì Apify báo về ngay khi quét xong, kết quả chạy tiếp cả khi bạn đã đóng app. Không có thì kết quả chạy tiếp khi bạn mở lại trang lượt quét. |
+| `CRON_SECRET` | Không | Chuỗi ngẫu nhiên dài. Có biến này thì chỉ Vercel Cron gọi được lệnh nhắc giao hàng mỗi sáng. Không có vẫn chạy (mỗi ngày chỉ gửi một lần). |
+| `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` | Không | Khóa cho thông báo đẩy. Bỏ trống thì app tự tạo một lần và lưu trong database. |
 | `INSIGHT_MODEL` | Không | Model Claude dùng để phân tích, mặc định `claude-opus-5-6`. |
 
 **Lưu ý:**
@@ -318,9 +321,10 @@ Với Tết:
   - **Dừng sản xuất:** nút cuối trang thành phẩm. Món đã dừng không còn trong kế hoạch làm đồ, gợi ý "Nên làm thêm", Định giá combo và form quét Xu hướng; không làm lô mới và không nhận đơn đặt làm. Hàng còn trong kho vẫn bán được. Món nằm ở nhóm "Đã dừng sản xuất" cuối Kho thành phẩm; bấm "Làm lại món này" để làm tiếp.
 - **Bán hàng:**
   - **Hàng có sẵn:** app giữ hàng cho đơn (không bán quá số còn), trừ kho khi gửi. Hủy đơn thì trả lại hàng giữ.
-  - **Đặt làm:** ghi yêu cầu riêng và hẹn xong, không đụng kho thành phẩm. Bấm "Làm xong" thì app trừ nguyên liệu theo định mức (kể cả khi kho ghi thiếu, vì món đã làm thật).
-  - Thông tin khách: kênh (TikTok, Instagram, Facebook, Threads, gặp trực tiếp), bài đăng khách đã xem (lấy từ ý tưởng "Đã đăng" ở tab Xu hướng), tên, số điện thoại, link trang, địa chỉ.
-  - Giao hàng: GHTK, GHN, Viettel Post, Grab / Ahamove, khách tự lấy; hẹn giao; mã vận đơn; ship khách trả hoặc shop chịu (shop chịu thì ghi thành khoản chi khi gửi).
+  - **Đặt làm:** ghi yêu cầu riêng và hẹn xong, không đụng kho thành phẩm. Có thể thêm **món riêng** chưa có trong danh sách: tên, giá, nguyên liệu cho 1 món (để trừ kho khi làm xong); tick "Lưu thành thành phẩm" để dùng lại cho đơn sau. Bấm "Làm xong" thì app trừ nguyên liệu theo định mức (kể cả khi kho ghi thiếu, vì món đã làm thật).
+  - Thông tin khách: kênh (TikTok, Instagram, Facebook, Threads, Shopee, gặp trực tiếp), bài đăng khách đã xem (lấy từ ý tưởng "Đã đăng" ở tab Xu hướng), tên, số điện thoại, link trang, địa chỉ.
+  - Giao hàng: GHTK, GHN, Viettel Post, SPX Express (Shopee), Grab / Ahamove, khách tự lấy; hẹn giao: sớm nhất, hoặc ngày cụ thể (hôm nay, ngày mai, chọn ngày) + khung giờ Sáng 8–12h / Chiều 13–17h / Tối 18–21h; mã vận đơn; ship khách trả hoặc shop chịu (shop chịu thì ghi thành khoản chi khi gửi).
+  - **Nhắc giao hàng:** chuông ở trang Bán hàng (số đơn quá hẹn, hôm nay, ngày mai) và thẻ "Giao hàng" ở Trang chủ. Bật **thông báo trên điện thoại** trong bảng của chuông: mỗi sáng 7:00 máy nhận thông báo các đơn giao hôm nay và ngày mai, bấm vào mở thẳng đơn. Trên iPhone (iOS 16.4 trở lên) phải mở Crevia từ biểu tượng đã "Thêm vào MH chính" thì mới bật được.
   - Thanh toán: giảm giá, cọc 30% / 50% (cọc luôn chuyển khoản), phần còn lại bằng chuyển khoản, tiền mặt hoặc COD.
   - Mỗi đơn có một nút bước tiếp theo (Đã nhận cọc, Làm xong, Đã nhận tiền & gửi hàng, Đã gửi thu hộ, Đã nhận tiền thu hộ). Hai người bấm cùng lúc thì chỉ một bước được ghi.
   - **Mã QR nhận tiền** (chủ xưởng, biểu tượng QR ở trang Bán hàng): tải ảnh QR tĩnh từ app ngân hàng, nhập ngân hàng, số tài khoản, chủ tài khoản và mã đầu nội dung chuyển khoản (VD `ALL` → `ALL 1027`). Ở đơn cần thu, bấm **Gửi QR cho khách** (mở bảng chia sẻ của điện thoại kèm ảnh QR, số tiền, nội dung) hoặc **Chép số tài khoản**. App chưa tự kiểm tra tiền đã vào tài khoản: bạn xem app ngân hàng rồi bấm "Đã nhận".

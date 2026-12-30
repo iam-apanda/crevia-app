@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const { createInsight } = require('./lib/insight');
 const { createApify } = require('./lib/insight/apify');
 const { createAi } = require('./lib/insight/claude');
+const { createReminder } = require('./lib/remind');
 
 const MAX_BODY = 4 * 1024 * 1024; // Vercel giới hạn 4.5MB mỗi request; ảnh đã được thu nhỏ ở điện thoại
 const COOKIE = 'knl_sid';
@@ -32,6 +33,11 @@ async function createApp(opts = {}) {
     monthlyUsd: Number(process.env.INSIGHT_MONTHLY_USD) || 5,
     hookUrl: HOOK_SECRET && PUBLIC_URL ? id => `${PUBLIC_URL}/api/insight/hook?s=${encodeURIComponent(id)}&k=${encodeURIComponent(HOOK_SECRET)}` : null });
   await insight.migrate(); step('bảng Insight xong');
+  const reminder = createReminder({ sql, ...(opts.pushSend ? { send: opts.pushSend } : {}) });
+  // Vercel Cron gửi kèm "Authorization: Bearer <CRON_SECRET>" nếu project có biến CRON_SECRET. Không có biến này thì vẫn chạy được,
+  // vì mỗi ngày chỉ gửi một lần (gọi thêm cũng không gửi lại).
+  const cronOk = h => { const s = process.env.CRON_SECRET; if (!s) return true; const a = Buffer.from(String(h || '')), b = Buffer.from('Bearer ' + s);
+    return a.length === b.length && crypto.timingSafeEqual(a, b); };
   const sameSecret = k => HOOK_SECRET && typeof k === 'string' && k.length === HOOK_SECRET.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(HOOK_SECRET));
   // Quyền xem do chủ xưởng bật cho từng thành viên (xem auth.js). Chặn ở máy chủ, không chỉ ẩn trên giao diện.
   const need = (ctx, perm, what) => { if (!ctx.user?.perms?.[perm]) throw new HttpError(403, `Chủ xưởng chưa cho bạn ${what}`); };
@@ -137,6 +143,12 @@ async function createApp(opts = {}) {
 
     /* ---- Lãi lỗ (quyền "Xem báo cáo theo kỳ") + Định giá (quyền "Xem doanh thu") ---- */
     ['GET', '/api/finance', (p, b, ctx, st) => { needReports(ctx); return st.finance.report({ period: ctx.query.get('period'), tz: ctx.query.get('tz') }); }],
+    ['GET', '/api/finance/template', (p, b, ctx, st) => {
+      const f = st.finance.template(ctx.query.get('type'));
+      ctx.headers['Content-Type'] = 'text/csv; charset=utf-8';
+      ctx.headers['Content-Disposition'] = `attachment; filename="${f.name}"`;
+      return f.body;
+    }],
     ['GET', '/api/finance/csv', async (p, b, ctx, st) => {
       needReports(ctx);
       const f = await st.finance.csv({ period: ctx.query.get('period'), tz: ctx.query.get('tz') });
@@ -145,6 +157,8 @@ async function createApp(opts = {}) {
       return f.body;
     }],
     ['POST', '/api/expenses', (p, b, ctx, st) => { needReports(ctx); return st.finance.addExpense(b); }],
+    ['POST', '/api/expenses/import', (p, b, ctx, st) => { needReports(ctx); return st.finance.importExpenses(b); }],
+    ['POST', '/api/fixed-costs/import', (p, b, ctx, st) => { needReports(ctx); return st.finance.importFixed(b); }],
     ['DELETE', '/api/expenses/:id', (p, b, ctx, st) => { needReports(ctx); return st.finance.deleteExpense(p.id); }],
     ['POST', '/api/fixed-costs', (p, b, ctx, st) => { needReports(ctx); return st.finance.addFixed(b); }],
     ['PUT', '/api/fixed-costs/:id', (p, b, ctx, st) => { needReports(ctx); return st.finance.updateFixed(p.id, b); }],
@@ -157,6 +171,13 @@ async function createApp(opts = {}) {
 
     ['PUT', '/api/plan', (p, b, ctx, st) => st.setPlan(b.plan ?? null)],
     ['POST', '/api/plan/done', (p, b, ctx, st) => st.planDone(Number(b.day), Number(b.idx))],
+
+    /* ---- Nhắc hẹn giao: thông báo đẩy ---- */
+    ['GET', '/api/push/key', async () => ({ key: await reminder.publicKey() })],
+    ['POST', '/api/push/subscribe', (p, b, ctx) => reminder.subscribe(ctx.user.id, b)],
+    ['POST', '/api/push/unsubscribe', (p, b, ctx) => reminder.unsubscribe(ctx.user.id, b)],
+    ['POST', '/api/push/test', (p, b, ctx) => reminder.test(ctx.user.id)],
+    ['GET', '/api/cron/remind', (p, b, ctx) => { if (!cronOk(ctx.auth)) throw new HttpError(401, 'Sai mã'); return reminder.run(); }, PUBLIC_ROUTE],
 
     /* ---- Crevia Insight: quét social → phân tích → ý tưởng → lịch đăng ---- */
     ['GET', '/api/insight', () => insight.list()],
@@ -225,7 +246,7 @@ async function createApp(opts = {}) {
     const isUpload = /^\/(api\/)?uploads\//.test(p);
     if (!p.startsWith('/api/') && !isUpload) return false;
     const token = cookieToken(req);
-    const ctx = { token, user: null, ip: clientIp(req), headers: {}, query: url.searchParams, t0: Date.now(),
+    const ctx = { token, user: null, ip: clientIp(req), headers: {}, query: url.searchParams, t0: Date.now(), auth: req.headers.authorization,
       https: req.headers['x-forwarded-proto'] === 'https' || !!req.socket?.encrypted,
       host: (process.env.VERCEL && req.headers['x-forwarded-host']) || req.headers.host };
     try {
@@ -262,7 +283,7 @@ async function createApp(opts = {}) {
     }
   }
 
-  return { handle, sql, images, insight, close: () => sql.close() };
+  return { handle, sql, images, insight, reminder, close: () => sql.close() };
 }
 
 module.exports = { createApp };
