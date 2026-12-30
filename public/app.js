@@ -215,7 +215,8 @@ function render(){
   if(U.view==='products'){U.view='stock';U.kho='goods';} // trang Thành phẩm cũ nay nằm trong Kho
   const v = {home:vHome, stock:vStock, sales:vSales, trend:vTrend, theme:vTheme}[U.view]();
   const l2 = $('#layer2');
-  $('#app').innerHTML = `<div class="scroll" id="sc">${v}</div>${nav()}${U.page?U.page():''}${U.sheet?`<div class="scrim" onclick="closeSheet()"></div><div class="sheet"><div class="grab"></div>${U.sheet()}</div>`:''}`;
+  const wide = U.view==='trend' || (U.view==='sales' && SL.tab==='pl'); // màn hình rộng: hai báo cáo này dùng nhiều cột
+  $('#app').innerHTML = `<div class="scroll${wide?' wide':''}" id="sc">${v}</div>${nav()}${U.page?U.page():''}${U.sheet?`<div class="scrim" onclick="closeSheet()"></div><div class="sheet"><div class="grab"></div>${U.sheet()}</div>`:''}`;
   if(l2 && U.sheet) $('#app').appendChild(l2); // bảng thứ hai (nếu đang mở) vẫn nằm trên cùng
   $('#sc').scrollTop = y;
   const p2=$('.page'); if(p2){ if(U.anim) p2.classList.add('anim'); else if(hadPage) p2.scrollTop=py; }
@@ -223,9 +224,10 @@ function render(){
 }
 function go(v){U.view=v;U.page=null;U.sheet=null;U.back=null;render();$('#sc').scrollTop=0}
 function nav(){
-  const b=(v,icon,lb)=>`<button class="${U.view===v?'on':''}" onclick="go('${v}')" aria-label="${lb}">${icon(25)}</button>`;
+  const b=(v,icon,lb)=>`<button class="${U.view===v?'on':''}" onclick="go('${v}')" aria-label="${lb}">${icon(25)}<span class="nl">${lb}</span></button>`;
   // Giao diện & nhóm: bấm ảnh đại diện ở góc trên hoặc nút ✎ ở Trang chủ
-  return `<nav class="nav">${b('home',ic.home,'Trang chủ')}${b('stock',ic.box,'Kho')}<button class="plus" onclick="openAdd()" aria-label="Thêm">${ic.plus(24)}</button>${b('sales',icCart,'Bán hàng')}${b('trend',trIc,'Xu hướng')}</nav>`;
+  // Trên máy tính (từ 1024px) thanh này thành menu dọc bên trái, có chữ, nút ＋ lên đầu (xem styles.css)
+  return `<nav class="nav"><div class="nav-brand">CREVIA</div>${b('home',ic.home,'Trang chủ')}${b('stock',ic.box,'Kho')}<button class="plus" onclick="openAdd()" aria-label="Thêm">${ic.plus(24)}<span class="nl">Thêm mới</span></button>${b('sales',icCart,'Bán hàng')}${b('trend',trIc,'Xu hướng')}</nav>`;
 }
 function topbar(title,right=''){return `<div class="topbar"><button class="av-btn" onclick="go('theme')" aria-label="Giao diện & nhóm">${avatarHTML('mini-av')}</button><h1>${title}</h1>${right}</div>`}
 function closeSheet(){closeSheet2();U.sheet=null;render()}

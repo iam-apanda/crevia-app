@@ -19,6 +19,7 @@ Quản lý nguyên liệu, thành phẩm, hóa đơn và kế hoạch làm đồ
 
    App nhớ đăng nhập 30 ngày trên mỗi thiết bị.
 4. **Thanh điều hướng dưới cùng:** Trang chủ · Kho · **＋** · Bán hàng · Xu hướng. Giao diện và nhóm: bấm ảnh đại diện ở góc trên hoặc nút ✎ ở Trang chủ.
+5. **Trên máy tính** (cửa sổ rộng từ 1024px): cùng link, app tự đổi bố cục. Menu nằm dọc bên trái, có nút "Thêm mới" ở trên cùng. Nội dung nằm giữa màn hình. Lãi lỗ, Định giá và Xu hướng chia nhiều cột: Định giá để phần nhập bên trái, giá gợi ý và dự báo bên phải; Xu hướng có lịch đăng cả tuần trên một hàng và bài mẫu dạng lưới. Các bảng nhập liệu mở thành hộp thoại giữa màn hình. Điện thoại và máy tính bảng giữ giao diện như cũ.
    - **Kho › Nguyên liệu:** tồn kho từng nguyên liệu. Nút **＋** để thêm. Bấm vào một nguyên liệu để sửa, cộng/trừ nhanh, xem đã dùng ở thành phẩm nào.
    - **Kho › Thành phẩm:** tồn theo màu/size, gợi ý món nên làm thêm. Bấm một món để **Làm xong 1 lô** (cộng kho thành phẩm, trừ nguyên liệu), **Kiểm kho / hàng lỗi**, **Đăng bán nhanh** (chép mô tả + màu còn hàng + giá).
    - **Bán hàng › Đơn hàng:** tạo đơn khi khách chốt, theo dõi Chờ tiền → Đang làm → Cần gửi → Đã gửi, gửi QR chuyển khoản cho khách.
