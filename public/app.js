@@ -267,7 +267,7 @@ function vHome(){
       <div class="hd-sub">${esc(p.handle)}${can('mat')?` · ${S.materials.length} nguyên liệu`:''} · ${S.products.length} thành phẩm</div></div>
     <button class="round-btn" onclick="go('theme')" aria-label="Tùy chỉnh trang">${ic.edit(20)}</button>
   </div>
-  ${empty?onboarding():`<div class="sec-t">Hôm nay</div>
+  ${empty?onboarding():`<div class="sec-t">Hôm nay</div>${dueCard()}
   <div class="today">
     ${can('mat')?`<button class="tcard t-low" onclick="U.filter='low';U.store=null;U.kho='mat';go('stock')">${ic.alert(20)}<b>${lowN} loại</b><span>${lowN?'sắp hết, cần mua':'không món nào sắp hết'}</span></button>`:''}
     <button class="tcard t-can" onclick="SL.filter='all';go('sales')">${icCart(20)}<b>${openN} đơn</b><span>${shipN?`${shipN} đơn cần gửi`:'đang xử lý'}</span></button>
@@ -319,6 +319,13 @@ function feed(){
         ${reply?`<div class="reply-hint" style="display:flex;gap:4px;align-items:center">${reply}</div>`:''}
       </div></div>`;
   }).join('');
+}
+// Thẻ nhắc giao ở Trang chủ: đơn quá hẹn, giao hôm nay, ngày mai
+function dueCard(){
+  const g=dueGroups(), n=g.late.length+g.today.length+g.tomorrow.length; if(!n) return '';
+  const parts=[g.late.length&&`<b class="warn">${g.late.length} quá hẹn</b>`, g.today.length&&`<b>${g.today.length} hôm nay</b>`, g.tomorrow.length&&`${g.tomorrow.length} ngày mai`].filter(Boolean);
+  const first=[...g.late,...g.today,...g.tomorrow][0];
+  return `<button class="due-card" onclick="openDue()">${icBell(20)}<div><span>Giao hàng: ${parts.join(' · ')}</span><small>#${first.num} ${esc(first.customer||'Khách lẻ')} · ${esc(dueLabel(first))}${n>1?` · và ${n-1} đơn khác`:''}</small></div><span class="due-go">›</span></button>`;
 }
 function like(id){const l=S.logs.find(x=>x.id===id);l.liked=!l.liked;render();api('POST',`/api/logs/${id}/like`).catch(e=>toast(e.message))}
 
@@ -977,7 +984,7 @@ async function boot(){
     AUTH={...st, pick: st.members.length===1 ? st.members[0].id : (AUTH?.pick||null)};
     // Mở từ mã QR: luôn hỏi lại trước khi đăng nhập (kể cả khi máy đang đăng nhập tài khoản khác)
     if(QR_IN && !st.setup) return renderQrConfirm();
-    if(st.user){ AUTH=null; await refresh(); render(); return; }
+    if(st.user){ AUTH=null; await refresh(); openFromUrl(); render(); return; }
     st.setup ? renderSetup() : renderLogin();
   }catch(e){ $('#app').innerHTML=`<div class="empty" style="margin:auto">Không kết nối được máy chủ.<br>Kiểm tra mạng (Wi-Fi hoặc 4G) rồi thử lại.<br><br><button class="ghost" style="width:auto;padding:10px 18px" onclick="boot()">Thử lại</button></div>`; }
 }
@@ -1009,4 +1016,13 @@ document.addEventListener('click',e=>{ const x=e.target.closest?.('.f3 > .x'); c
 ['input','change'].forEach(t=>document.addEventListener(t,e=>{ const el=e.target; if(el.classList?.contains('bad') && el.checkValidity()) clearFieldErr(el); },true));
 // Nhóm nhỏ dùng chung: khi quay lại app thì tải dữ liệu mới nhất (nếu không đang nhập form)
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && S && !U.sheet) refresh().then(render).catch(()=>{}); });
+// Bấm vào thông báo nhắc giao: /?order=<id> mở đơn, /?view=sales mở trang Bán hàng
+function openFromUrl(){
+  const q=new URLSearchParams(location.search), o=q.get('order'), v=q.get('view');
+  if(!o&&!v) return; history.replaceState(null,'',location.pathname);
+  U.view='sales'; SL.tab='orders'; if(o&&(S.orders||[]).some(x=>x.id===o)) U.page=()=>orderPage(o);
+}
+// Service worker chỉ để nhận thông báo đẩy (không lưu cache trang)
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  navigator.serviceWorker.addEventListener('message',e=>{ if(e.data?.open&&S){ history.replaceState(null,'',e.data.open); openFromUrl(); render(); } }); }
 boot();

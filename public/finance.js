@@ -33,7 +33,7 @@ function vPL(){
   const d=FN.data;
   if(!d||d.period!==FN.period){ if(!FN.err) fnLoad(); return `<div class="empty">${FN.err?esc(FN.err):'Đang tính lãi lỗ…'}</div>`; }
   const s=d.summary, m=s.rev?Math.round(s.profit/s.rev*100):0, tMax=Math.max(1,...d.trend.map(t=>t.rev));
-  const per=[['w','Tuần này'],['m',d.period==='m'?d.label:'Tháng này'],['q',d.period==='q'?d.label:'Quý này']];
+  const per=[['w','Tuần này'],['m',d.period==='m'?d.label:'Tháng này'],['q',d.period==='q'?d.label:'Quý này'],['y','Cả năm']];
   const worst=d.products.length>1?d.products[d.products.length-1]:null;
   const share=(v)=>s.rev?Math.max(2,Math.min(100,Math.round(Math.abs(v)/s.rev*100))):2;
   return `<div class="chips">${per.map(([k,l])=>`<button class="chip ${FN.period===k?'on':''}" onclick="fnPeriod('${k}')">${l}</button>`).join('')}</div>
@@ -41,7 +41,7 @@ function vPL(){
   <div class="box fn-hero"><small>Lãi ${esc(d.label.toLowerCase())}</small><b class="${s.profit<0?'warn':''}">${money(s.profit)}</b>
     <div>Doanh thu ${money(s.rev)} · ${s.orders} đơn${s.rev?` · biên lãi ${m}%`:''}</div>
     ${d.prev.rev||d.prev.profit?`<div class="fn-cmp">${cmpLine(s,d.prev)} so với ${esc(d.prevLabel)}</div>`:`<div class="fn-cmp">Chưa có số liệu ${esc(d.prevLabel)} để so sánh</div>`}
-    <div class="fn-trend">${d.trend.map(t=>`<div><span>${t.rev?moneyShort(t.rev):''}</span><i class="${t.cur?'cur':''}" style="height:${Math.max(3,Math.round(t.rev/tMax*64))}px"></i><small>${t.label}</small></div>`).join('')}</div></div>
+    <div class="fn-trend ${d.trend.length>7?'many':''}">${d.trend.map(t=>`<div><span>${t.rev?moneyShort(t.rev):''}</span><i class="${t.cur?'cur':''}" style="height:${Math.max(3,Math.round(t.rev/tMax*64))}px"></i><small>${t.label}</small></div>`).join('')}</div></div>
 
   <div class="sl-h" style="margin:18px 16px 6px">Tiền đi đâu</div>
   <div class="fn-rows">${d.rows.map(r=>`<div><span>${r.label}</span><b>${r.key==='rev'||!r.amount?'':'−'}${money(r.amount)}</b><i><u class="${r.key==='rev'?'rev':''}" style="width:${share(r.amount)}%"></u></i></div>`).join('')}
@@ -56,15 +56,17 @@ function vPL(){
   ${can('revenue')?`<button class="fn-card" onclick="openPricing()"><span class="oi">${icTag(22)}</span><div><b>Định giá & dự báo lãi</b><small>Tính giá bán theo vốn, công, phí từng kênh. Xem bán bao nhiêu thì hòa vốn.</small></div>${ic.arrow(18)}</button>`:''}
   </div><div class="fn-col">
 
-  <div class="sl-h" style="margin:22px 16px 6px">Chi phí cố định <span class="muted" style="font-weight:500;font-size:13px">${money(d.fixedMonthly)}/tháng</span><a class="sl-edit" onclick="openFixedForm()">+ Thêm</a></div>
+  <div class="fn-revtop"><div><small>Tổng doanh thu ${esc(d.label.toLowerCase())}</small><b>${money(s.rev)}</b></div>
+    <span>${s.orders} đơn${s.orders?` · TB ${moneyShort(Math.round(s.rev/s.orders))}/đơn`:''}${d.prev.rev?`<br>${esc(d.prevLabel)} ${moneyShort(d.prev.rev)} (${pctTxt(s.rev,d.prev.rev)})`:''}</span></div>
+  <div class="sl-h" style="margin:22px 16px 6px">Chi phí cố định <span class="muted" style="font-weight:500;font-size:13px">${money(d.fixedMonthly)}/tháng</span><a class="sl-edit" onclick="openCsvImport('fixed')">Nhập CSV</a><a class="sl-edit" style="margin-left:12px" onclick="openFixedForm()">+ Thêm</a></div>
   ${d.fixed.length?`<div class="fn-list">${d.fixed.map(f=>`<button onclick="openFixedForm('${f.id}')"><span>${esc(f.name)}<small>ngày ${f.day} hằng tháng</small></span><b>${money(f.amount)}</b></button>`).join('')}</div>
-    <div class="sl-hint" style="padding:0 16px">Kỳ này tính ${money(s.fixed)} (${d.period==='w'?'7/30 tháng':d.period==='q'?'3 tháng':'1 tháng'}).</div>`
+    <div class="sl-hint" style="padding:0 16px">Kỳ này tính ${money(s.fixed)} (${d.period==='w'?'7/30 tháng':d.period==='q'?'3 tháng':d.period==='y'?`${d.months} tháng tính đến tháng này`:'1 tháng'}).</div>`
     :`<div class="sl-hint" style="padding:0 16px">Tiền chỗ làm, điện nước, phần mềm… trả hằng tháng. Thêm vào để lãi sát thực tế hơn.</div>`}
 
   ${d.channels.length?`<div class="sl-h" style="margin:22px 16px 6px">Theo kênh</div>
   <div class="fn-list">${d.channels.map(c=>`<div><span>${esc(c.name)}<small>${c.orders} đơn · ${s.rev?Math.round(c.rev/s.rev*100):0}%</small></span><b>${money(c.rev)}</b></div>`).join('')}</div>`:''}
 
-  <div class="sl-h" style="margin:22px 16px 6px">Khoản chi ${esc(d.label.toLowerCase())}<a class="sl-edit" onclick="openExpenseForm()">+ Thêm khoản chi</a></div>
+  <div class="sl-h" style="margin:22px 16px 6px">Khoản chi ${esc(d.label.toLowerCase())}<a class="sl-edit" onclick="openCsvImport('expenses')">Nhập CSV</a><a class="sl-edit" style="margin-left:12px" onclick="openExpenseForm()">+ Thêm</a></div>
   ${d.expenses.length?`<div class="fn-list">${d.expenses.map(e=>`<button onclick="delExpense('${e.id}',${e.auto})"><span>${esc(e.note||e.category)}<small>${esc(e.category)} · ${dateVi(e.ts)}${e.auto?' · app tự ghi':''}</small></span><b>${money(e.amount)}</b></button>`).join('')}</div>`
     :`<div class="sl-hint" style="padding:0 16px">Chưa có khoản chi nào trong kỳ.</div>`}
 
@@ -104,6 +106,30 @@ function openFixedForm(id){
 async function saveFixed(e,id){e.preventDefault();const form=e.target,b=Object.fromEntries(new FormData(form));
   await submitting(form,async()=>{ if(await fnAct(()=>id?api('PUT',`/api/fixed-costs/${id}`,b):api('POST','/api/fixed-costs',b),'Đã lưu chi phí cố định')) closeSheet(); });}
 function delFixed(id){if(!confirm('Xóa chi phí cố định này?'))return; fnAct(()=>api('DELETE',`/api/fixed-costs/${id}`),'Đã xóa').then(ok=>ok&&closeSheet())}
+
+/* ---- nhập CSV: chi phí cố định / khoản chi ---- */
+const CSV_HELP = {
+  fixed: {title:'Nhập chi phí cố định từ file', cols:'ten_khoan, so_tien_thang, ngay_tra', note:'Trùng tên với khoản đã có thì app cập nhật số tiền và ngày trả, không tạo thêm.'},
+  expenses: {title:'Nhập khoản chi từ file', cols:'ngay, loai, so_tien, ghi_chu', note:`Loại là một trong: ${EXP_CATS.join(', ')}. Ngày ghi 2026-12-20 hoặc 20/12/2026. Dòng trùng hệt khoản đã có sẽ được bỏ qua.`},
+};
+function openCsvImport(type){ FN.imp={type, res:null}; sheet(csvSheet); }
+function csvSheet(){
+  const h=CSV_HELP[FN.imp.type], r=FN.imp.res;
+  return `<h2>${h.title}</h2><div class="lead">Tải file mẫu, điền bằng Excel hoặc Google Sheets, lưu dạng <b>CSV (UTF-8)</b> rồi chọn file ở đây.</div>
+  <div class="f"><label>Các cột</label><div class="sl-hint" style="margin:0">${h.cols}. ${h.note} Số tiền ghi 1200000, 1.200.000 hay 1.200.000đ đều được.</div></div>
+  <a class="ghost" style="display:flex;justify-content:center;gap:8px;text-decoration:none" href="/api/finance/template?type=${FN.imp.type}" download>${ic.download(18)} Tải file mẫu</a>
+  <label class="upl" style="margin-top:10px"><div class="pv">${ic.file(24)}</div><span>Chọn file .csv đã điền<small>App kiểm tra từng dòng trước khi lưu</small></span><input type="file" accept=".csv,text/csv" hidden onchange="csvUpload(this)"></label>
+  ${r?`<div class="box" style="margin:12px 0 0"><b>${r.added?`Đã thêm ${r.added} dòng`:'Không thêm dòng nào'}${r.updated?`, cập nhật ${r.updated} khoản`:''}.</b>
+    ${r.skipped.length?`<div class="sl-hint">Bỏ qua ${r.skipped.length} dòng:</div><ul class="csv-skip">${r.skipped.slice(0,20).map(x=>`<li>Dòng ${x.line}: ${esc(x.reason)}</li>`).join('')}${r.skipped.length>20?`<li>… và ${r.skipped.length-20} dòng nữa</li>`:''}</ul>`:''}</div>`:''}`;
+}
+function csvUpload(input){
+  const f=input.files[0]; if(!f) return; if(f.size>500000) return toast('File quá lớn (tối đa 500KB)');
+  const rd=new FileReader();
+  rd.onload=async()=>{ const path=FN.imp.type==='fixed'?'/api/fixed-costs/import':'/api/expenses/import';
+    await fnAct(async()=>{ FN.imp.res=await api('POST',path,{csv:String(rd.result), tz:tzNow()}); }, null);
+    if(U.sheet===csvSheet) render(); };
+  rd.readAsText(f,'utf-8');
+}
 
 /* =========================================================
    ĐỊNH GIÁ & DỰ BÁO LÃI
@@ -178,9 +204,12 @@ function pricingPage(){
     ${prRange('qty',`Bán được (${unit}/tháng)`,0,300,1,v=>v)}
     ${prRange('ads','Quảng cáo / tháng',0,5000000,50000,v=>Math.round(v).toLocaleString('vi-VN')+'đ')}
     <div class="sl-money" style="margin-top:0"><div><span>Chi phí cố định phần ${unit} này</span><b>${money(R.fixed)}</b></div>
-      <div class="sl-hint">${Math.round(R.fs.share*100)}% của ${money(S.fixedMonthly||0)}/tháng, ${R.fs.basis}.</div>
-      <div><span>${set?'Bán theo giá mua lẻ':`Giữ giá ${money(R.cur)}`}</span><b class="${R.month(R.cur)<0?'warn':''}">${money(R.month(R.cur))}</b></div>
-      <div class="big"><span>Dùng giá gợi ý</span><b class="${R.month(R.sug)<0?'warn':'blue'}">${money(R.month(R.sug))}</b></div></div>
+      <div class="sl-hint">${Math.round(R.fs.share*100)}% của ${money(S.fixedMonthly||0)}/tháng, ${R.fs.basis}.</div></div>
+    <div class="sl-h">Lãi dự kiến mỗi tháng <small class="muted" style="font-weight:500">nếu bán ${PR.qty} ${unit}${PR.ads?`, quảng cáo ${moneyShort(PR.ads)}`:''}</small></div>
+    <div class="sl-money" style="margin-top:0">
+      ${R.cur!==R.sug?`<div><span>${set?`Bán theo giá mua lẻ ${money(R.cur)}`:`Giữ giá hiện tại ${money(R.cur)}`}</span><b class="${R.month(R.cur)<0?'warn':''}">${money(R.month(R.cur))}</b></div>`:''}
+      <div class="big"><span>${R.cur!==R.sug?`Dùng giá gợi ý ${money(R.sug)}`:`Giá ${money(R.sug)} (đang dùng giá gợi ý)`}</span><b class="${R.month(R.sug)<0?'warn':'blue'}">${money(R.month(R.sug))}</b></div>
+      <div class="sl-hint">Lãi = doanh thu − vốn − phí kênh − quảng cáo − chi phí cố định phần ${unit} này.</div></div>
 
     <div class="sl-h">Điểm hòa vốn <span style="margin-left:auto;font-size:14px">${R.be?`${R.be} ${unit}/tháng`:'không hòa vốn'}</span></div>
     <div class="fn-be"><u style="width:${Math.min(100,PR.qty/beMax*100)}%" class="${R.be&&PR.qty>=R.be?'ok':''}"></u>${R.be?`<i style="left:${Math.min(100,R.be/beMax*100)}%"></i>`:''}</div>
