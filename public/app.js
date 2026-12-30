@@ -96,6 +96,7 @@ const num = n => (Math.round(n*100)/100).toLocaleString('vi-VN');
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mat = id => S.materials.find(x=>x.id===id);
 const prod = id => S.products.find(x=>x.id===id);
+const making = p => !p.stopped; // còn sản xuất (món đã dừng không vào kế hoạch, không làm lô mới)
 const store = id => S.stores.find(x=>x.id===id);
 function ago(ts){const d=(Date.now()-ts)/1000; if(d<60)return'vừa xong'; if(d<3600)return Math.floor(d/60)+' phút'; if(d<86400)return Math.floor(d/3600)+' giờ'; if(d<86400*7)return Math.floor(d/86400)+' ngày'; return new Date(ts).toLocaleDateString('vi-VN');}
 function dur(m){m=Math.round(m);const h=Math.floor(m/60),mm=m%60; return [h?h+' giờ':'',mm?mm+' phút':''].filter(Boolean).join(' ') || '0 phút';}
@@ -253,7 +254,7 @@ function vHome(){
   const p=S.profile, lowN=S.materials.filter(low).length;
   const recent=S.receipts.filter(r=>Date.now()-r.date<30*DAY);
   const month=recent.reduce((s,r)=>s+r.total,0);
-  const totalCan=S.products.reduce((s,x)=>s+canMake(x),0);
+  const totalCan=S.products.filter(making).reduce((s,x)=>s+canMake(x),0);
   const empty=!S.materials.length&&!S.products.length&&can('mat'), F=activeFestival();
   const openN=(S.orders||[]).filter(o=>['cho','lam','da'].includes(o.status)).length, shipN=(S.orders||[]).filter(o=>o.status==='da').length;
   // Phần đầu gọn (~120 px): vẫn có ảnh bìa + avatar của người dùng, chỉ 1 nút Tùy chỉnh. Việc cần làm hôm nay nằm ngay màn hình đầu.
@@ -410,6 +411,7 @@ function productPage(id){
   <div class="d-hero">${img(p.photo,p.emoji)}<div class="d-top"><button onclick="U.page=U.back;U.back=null;render()" aria-label="Quay lại">${ic.back(20)}</button><button onclick="openProductForm('${p.id}')" aria-label="Sửa">${ic.edit(18)}</button></div></div>
   <div class="d-body">
     <div class="d-title">${esc(p.name)}</div>
+    ${p.stopped?`<div class="stop-note">${ic.alert(16)}<div><b>Đã dừng sản xuất từ ${new Date(p.stopped).toLocaleDateString('vi-VN')}</b>Không còn trong kế hoạch làm đồ, không làm lô mới, không nhận đơn đặt làm. Hàng còn trong kho vẫn bán được.</div></div>`:''}
     <div class="d-meta"><span class="meta">${ic.clock(15)} ${dur(p.minutes)} / sp</span><span class="meta">${ic.box(15)} ${p.recipe.length} nguyên liệu</span></div>
     ${can('revenue')?`<div class="kv"><div><small>Giá vốn</small><b>${money(cst)}</b></div><div><small>Giá bán</small><b>${money(p.price)}</b></div><div><small>Lãi / sp</small><b style="color:var(--ink)">${money(p.price-cst)}</b></div></div>`
       :`<div class="kv"><div><small>Giá bán</small><b>${money(p.price)}</b></div>${can('mat')?`<div><small>Làm được</small><b>${c} sp</b></div>`:''}</div>`}
@@ -421,8 +423,13 @@ function productPage(id){
     ${can('revenue')?`<button class="ghost" style="margin-top:14px" onclick="openPricing('${p.id}')">${icTag(18)} Định giá món này</button>`:''}
     ${sellSection(p)}
     ${movesSection(p)}
+    <button class="ghost" style="margin-top:14px" onclick="toggleStop('${p.id}',${!p.stopped})">${p.stopped?`${ic.plus(18)} Làm lại món này`:`${ic.x(18)} Dừng sản xuất món này`}</button>
     ${S.me?.role==='owner'?`<button class="ghost" style="margin-top:14px" onclick="U.page=null;U.view='trend';TR.tab='scan';trLoad().then(()=>trOpenScan({mode:'product',productIds:['${p.id}']}))">${trIc(18)} Tìm xu hướng cho món này</button>`:''}
   </div></div>`;
+}
+function toggleStop(id,stop){
+  if(stop&&!confirm('Dừng sản xuất món này? Món sẽ không còn trong kế hoạch làm đồ và không nhận đơn đặt làm. Hàng còn trong kho vẫn bán được. Bạn có thể làm lại bất cứ lúc nào.')) return;
+  act(()=>api('POST',`/api/products/${id}/stop`,{stopped:stop}),stop?'Đã dừng sản xuất món này':'Món này đã được làm lại');
 }
 /* =========================================================
    9. GIAO DIỆN & THƯƠNG HIỆU
@@ -733,7 +740,7 @@ function madeHistory(){const h={};S.logs.filter(l=>l.type==='made').forEach(l=>{
 function suggest(days, perDayMin, goal){
   const H=madeHistory(), stock={}; S.materials.forEach(m=>stock[m.id]=m.stock);
   const maxN=Math.max(1,...Object.values(H).map(x=>x.n));
-  const info=S.products.filter(p=>p.recipe.length&&p.minutes>0).map(p=>{
+  const info=S.products.filter(p=>making(p)&&p.recipe.length&&p.minutes>0).map(p=>{
     const c=cost(p), pph=(p.price-c)/p.minutes*60, h=H[p.id]||{n:0,times:0,last:0};
     const surplus=p.recipe.filter(r=>{const m=mat(r.m);return m&&m.stock>m.min*2}).length/p.recipe.length;
     return {p,c,pph,h,surplus};

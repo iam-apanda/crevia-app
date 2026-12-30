@@ -41,7 +41,7 @@ function pace(p){
 }
 function restockCard(){
   if(!can('goods')) return '';
-  const list=S.products.map(p=>({p,f:pace(p)})).filter(x=>x.f.days<14&&x.f.make>0);
+  const list=S.products.filter(making).map(p=>({p,f:pace(p)})).filter(x=>x.f.days<14&&x.f.make>0);
   if(!list.length) return '';
   return `<div class="box sl-sug"><h4>Nên làm thêm</h4>
     ${list.map(({p,f})=>{const vs=variantsOf(p.id).filter(v=>v.name).sort((a,b)=>freeOf(a)-freeOf(b)), m=can('mat')?canMake(p):null;
@@ -68,8 +68,8 @@ function vGoods(){
   ${!can('goods')?`<div class="note" style="margin:12px 16px">Chủ xưởng chưa bật quyền xem tồn kho thành phẩm cho bạn. Bạn vẫn xem công thức và ghi nhận làm xong được.</div>`:''}
   ${restockCard()}
   ${S.plan?planCard():ps.length&&can('mat')?`<button class="plan-cta" onclick="openPlanner()"><div><b>Lên kế hoạch làm đồ</b><small>Gợi ý món theo kho còn lại, thời gian rảnh<br>và những món bạn hay làm</small></div><span class="go">${ic.arrow(20)}</span></button>`:''}
-  ${ps.length?`<div class="sl-list">${ps.map(p=>{const f=pace(p), vs=variantsOf(p.id), c=can('mat')?canMake(p):null;
-    return `<button class="sl-prow" onclick="openProduct('${p.id}')"><div class="sl-pimg">${img(p.photo,p.emoji)}</div>
+  ${ps.length?`<div class="sl-list">${[...ps.filter(making),...ps.filter(p=>p.stopped)].map((p,i,arr)=>{const f=pace(p), vs=variantsOf(p.id), c=can('mat')&&making(p)?canMake(p):null;
+    return `${p.stopped&&!arr[i-1]?.stopped?'<div class="grp sl-stopgrp">Đã dừng sản xuất</div>':''}<button class="sl-prow ${p.stopped?'stopped':''}" onclick="openProduct('${p.id}')"><div class="sl-pimg">${img(p.photo,p.emoji)}</div>
       <div class="sl-pmain"><b>${esc(p.name)}</b><small>${money(p.price)}${vs.filter(v=>v.name).length?` · ${vs.filter(v=>v.name).length} màu/size`:''}${c!==null?` · làm được ${c}`:''}</small>
         ${can('goods')&&vs.some(v=>v.name)?`<div class="sl-vdots">${vs.filter(v=>v.name).map(v=>`<span class="${freeOf(v)<=1?'lo':''}">${esc(v.name)} ${freeOf(v)}</span>`).join('')}</div>`:''}</div>
       ${can('goods')?`<div class="sl-pstock"><b class="${f.days<14?'warn':''}">${f.stock}</b><small>${f.days===Infinity?'chưa bán':f.days<30?`đủ ~${f.days} ngày`:'đủ > 1 tháng'}</small></div>`:''}</button>`}).join('')}</div>`
@@ -84,7 +84,7 @@ function goodsSection(p){
     <div class="sl-vlist">${vs.length?vs.map(v=>`<button class="sl-vrow" onclick="openVariantForm('${p.id}','${v.id}')"><span class="nm">${esc(vName(v))}</span>
       ${v.held?`<span class="sl-tag">giữ ${v.held} cho đơn</span>`:''}<b class="${freeOf(v)<=1?'warn':''}">${v.stock}</b></button>`).join('')
       :`<div class="sl-hint" style="padding:8px 0">Chưa có hàng. Bấm "Làm xong 1 lô" khi làm xong để cộng vào kho.</div>`}</div>
-    <div class="f2" style="margin-top:4px"><button class="primary" style="margin-top:8px" onclick="openBatch('${p.id}')">${ic.plus(18)} Làm xong 1 lô</button>
+    <div class="f2" style="margin-top:4px">${p.stopped?'':`<button class="primary" style="margin-top:8px" onclick="openBatch('${p.id}')">${ic.plus(18)} Làm xong 1 lô</button>`}
       <button class="ghost" onclick="openCheck('${p.id}')" ${vs.length?'':'disabled'}>Kiểm kho / hàng lỗi</button></div>`;
 }
 function sellSection(p){
@@ -206,6 +206,7 @@ function orderLines(){
   const f=SL.f, out=[];
   for(const p of S.products){
     const vs=variantsOf(p.id);
+    if(p.stopped&&(f.kind==='custom'||!vs.some(v=>freeOf(v)>0))) continue; // đã dừng: chỉ bán hàng còn sẵn
     if(f.kind==='custom'||!vs.length) out.push({key:p.id+':', p, v:null, max:f.kind==='custom'?99:0});
     else for(const v of vs) out.push({key:p.id+':'+v.id, p, v, max:v.stock==null?99:freeOf(v)});
   }

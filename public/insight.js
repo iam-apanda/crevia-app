@@ -78,7 +78,7 @@ function trOpenScan(pre={}){
 function trScanSheet(){
   const f = TR.form, d = TR.data, p = TR.plan;
   if(p) return trPlanView(p);
-  const prodPick = (label) => S.products.length ? `<div class="f"><label>${label}</label><div class="tr-pick">${S.products.map(x=>`<button type="button" class="${f.productIds.includes(x.id)?'on':''}" onclick="trToggle('productIds','${x.id}')">${x.emoji} ${esc(x.name)}</button>`).join('')}</div>
+  const prodPick = (label) => S.products.length ? `<div class="f"><label>${label}</label><div class="tr-pick">${S.products.filter(making).map(x=>`<button type="button" class="${f.productIds.includes(x.id)?'on':''}" onclick="trToggle('productIds','${x.id}')">${x.emoji} ${esc(x.name)}</button>`).join('')}</div>
       ${f.mode==='product'&&f.productIds.some(id=>{const x=prod(id);return x&&!x.keywords&&!x.category})?'<div class="note">Sản phẩm này chưa có hồ sơ (dòng hàng, phong cách, từ khóa). Thêm trong mục sửa thành phẩm để kết quả sát hơn.</div>':''}</div>`
     : `<div class="note">Chưa có thành phẩm nào. Tạo thành phẩm trước, hoặc chọn "Mô tả".</div>`;
   return `<h2>Quét xu hướng</h2><div class="lead">Bước 1: chọn điều muốn tìm hiểu. Bước 2 sẽ cho xem từ khóa và chi phí trước khi chạy.</div>
