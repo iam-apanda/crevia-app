@@ -37,6 +37,8 @@ async function createApp(opts = {}) {
   const need = (ctx, perm, what) => { if (!ctx.user?.perms?.[perm]) throw new HttpError(403, `Chủ xưởng chưa cho bạn ${what}`); };
   const needMat = ctx => need(ctx, 'mat', 'xem kho nguyên liệu');
   const needGoods = ctx => need(ctx, 'goods', 'xem kho thành phẩm');
+  const needReports = ctx => need(ctx, 'reports', 'xem báo cáo lãi lỗ');
+  const needRevenue = ctx => need(ctx, 'revenue', 'xem giá vốn và định giá');
   const ownerAny = ctx => { if (ctx.user?.role !== 'owner') throw new HttpError(403, 'Chỉ chủ xưởng mới làm được việc này'); };
   // Bỏ khỏi dữ liệu những phần thành viên không được xem
   function redact(s, perms) {
@@ -46,6 +48,7 @@ async function createApp(opts = {}) {
       s.orders = s.orders.map(o => ({ ...o, ship_fee: null, items: o.items.map(i => ({ ...i, cost: null })) }));
     }
     if (!perms.mat) { s.materials = []; s.receipts = []; s.stores = []; }
+    if (!perms.revenue) { s.pricing = null; s.fixedMonthly = null; s.products = s.products.map(p => ({ ...p, pack: null, cost: null })); }
     if (!perms.goods) { s.variants = s.variants.map(v => ({ ...v, stock: null })); s.moves = []; s.sold = {}; }
     return s;
   }
@@ -130,6 +133,24 @@ async function createApp(opts = {}) {
     ['POST', '/api/orders/:id/advance', (p, b, ctx, st) => st.advanceOrder(p.id, b)],
     ['POST', '/api/orders/:id/cancel', (p, b, ctx, st) => st.cancelOrder(p.id)],
     ['PUT', '/api/payment', (p, b, ctx, st) => { ownerAny(ctx); return st.setPayment(b); }],
+
+    /* ---- Lãi lỗ (quyền "Xem báo cáo theo kỳ") + Định giá (quyền "Xem doanh thu") ---- */
+    ['GET', '/api/finance', (p, b, ctx, st) => { needReports(ctx); return st.finance.report({ period: ctx.query.get('period'), tz: ctx.query.get('tz') }); }],
+    ['GET', '/api/finance/csv', async (p, b, ctx, st) => {
+      needReports(ctx);
+      const f = await st.finance.csv({ period: ctx.query.get('period'), tz: ctx.query.get('tz') });
+      ctx.headers['Content-Type'] = 'text/csv; charset=utf-8';
+      ctx.headers['Content-Disposition'] = `attachment; filename="${f.name}"`;
+      return f.body;
+    }],
+    ['POST', '/api/expenses', (p, b, ctx, st) => { needReports(ctx); return st.finance.addExpense(b); }],
+    ['DELETE', '/api/expenses/:id', (p, b, ctx, st) => { needReports(ctx); return st.finance.deleteExpense(p.id); }],
+    ['POST', '/api/fixed-costs', (p, b, ctx, st) => { needReports(ctx); return st.finance.addFixed(b); }],
+    ['PUT', '/api/fixed-costs/:id', (p, b, ctx, st) => { needReports(ctx); return st.finance.updateFixed(p.id, b); }],
+    ['DELETE', '/api/fixed-costs/:id', (p, b, ctx, st) => { needReports(ctx); return st.finance.deleteFixed(p.id); }],
+    ['PUT', '/api/pricing', (p, b, ctx, st) => { ownerAny(ctx); return st.finance.setPricing(b); }],
+    ['POST', '/api/products/:id/price', (p, b, ctx, st) => { needRevenue(ctx); return st.finance.setPrice(p.id, b); }],
+    ['POST', '/api/product-sets', (p, b, ctx, st) => { needRevenue(ctx); return st.finance.createSet(b); }],
 
     ['POST', '/api/logs/:id/like', (p, b, ctx, st) => st.toggleLike(p.id)],
 
