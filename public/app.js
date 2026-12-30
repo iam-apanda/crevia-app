@@ -282,7 +282,7 @@ function vHome(){
   <div class="tabs">
     ${[['feed','Hoạt động'],...(can('mat')?[['receipts','Hóa đơn'],['stores','Nơi mua']]:[])].map(([k,l])=>`<button class="tab ${U.homeTab===k?'on':''}" onclick="U.homeTab='${k}';render()">${l}</button>`).join('')}
   </div>
-  ${U.homeTab==='feed'?feed():U.homeTab==='receipts'?receiptList():storeList()}`;
+  <div class="dlist">${U.homeTab==='feed'?feed():U.homeTab==='receipts'?receiptList():storeList()}</div>`; // dlist: 2 cột trên màn rộng
 }
 
 function feed(){
@@ -376,8 +376,8 @@ function stockRows(){
   if(stockView()==='grid') return `<div class="mgrid">${list.map(matCard).join('')}</div>`;
   // Món sắp hết được ghim lên đầu, kèm nút "+ Mua" mở thẳng form hóa đơn
   const lo=list.filter(low), ok=list.filter(m=>!low(m));
-  return (lo.length?`<div class="grp low">Cần mua thêm</div>${lo.map(matRow).join('')}`:'')+
-    (ok.length?`${lo.length?'<div class="grp">Còn đủ</div>':''}${ok.map(matRow).join('')}`:'');
+  return (lo.length?`<div class="grp low">Cần mua thêm</div><div class="dlist">${lo.map(matRow).join('')}</div>`:'')+
+    (ok.length?`${lo.length?'<div class="grp">Còn đủ</div>':''}<div class="dlist">${ok.map(matRow).join('')}</div>`:'');
 }
 const stockPct = m => Math.max(6,Math.min(100,m.stock/Math.max(m.min*3,1)*100));
 // Sắp hết báo bằng 3 tín hiệu (icon, chữ "Còn x / mức y", thanh có sọc) nên đúng với mọi bảng màu
