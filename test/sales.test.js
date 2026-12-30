@@ -154,3 +154,19 @@ test('quyền xem: thành viên mặc định không thấy giá vốn, doanh th
   const pub = await (await fetch(base + '/api/auth/status')).json();
   assert.equal(pub.members[0].perms, undefined);
 });
+
+test('dừng sản xuất: không làm lô mới, không nhận đơn đặt làm, vẫn bán hàng còn sẵn; làm lại được', async () => {
+  const p = (await ok(owner, 'POST', '/api/products', { name: 'Kẹp tóc cũ', price: 30000, minutes: 10, recipe: [{ m: mat, q: 0.1 }] })).id;
+  await ok(owner, 'POST', `/api/products/${p}/make`, { n: 2 });
+  const r = await ok(owner, 'POST', `/api/products/${p}/stop`, { stopped: true });
+  assert.ok(r.stopped > 0);
+  assert.ok((await st()).products.find(x => x.id === p).stopped > 0);
+  assert.equal((await owner('POST', `/api/products/${p}/make`, { n: 1 })).status, 400);
+  const base = { customer: 'Lan', phone: '0900000999', channel: 'Facebook' };
+  const no = await owner('POST', '/api/orders', { ...base, kind: 'custom', items: [{ p, qty: 1 }] });
+  assert.equal(no.status, 400); assert.match(no.body.error, /dừng sản xuất/);
+  await ok(owner, 'POST', '/api/orders', { ...base, kind: 'ready', items: [{ p, qty: 1 }] }); // hàng còn sẵn vẫn bán được
+  await ok(owner, 'POST', `/api/products/${p}/stop`, { stopped: false });
+  assert.equal((await st()).products.find(x => x.id === p).stopped, 0);
+  await ok(owner, 'POST', `/api/products/${p}/make`, { n: 1 });
+});

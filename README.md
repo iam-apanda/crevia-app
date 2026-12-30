@@ -315,6 +315,7 @@ Với Tết:
   - **Kiểm kho / hàng lỗi:** nhập số đếm thực tế. Hàng thiếu (hỏng khi làm, tặng khách, làm mẫu chụp ảnh, thất lạc) × giá vốn được ghi thành khoản chi.
   - **Đăng bán nhanh:** mô tả tự viết từ mô tả ngắn + màu còn hàng + giá, sửa được và app nhớ bản đã sửa. Sao chép hoặc chia sẻ kèm ảnh món.
   - **Ra vào kho:** lịch sử lô sản xuất, đơn đã gửi, kiểm kho của từng món.
+  - **Dừng sản xuất:** nút cuối trang thành phẩm. Món đã dừng không còn trong kế hoạch làm đồ, gợi ý "Nên làm thêm", Định giá combo và form quét Xu hướng; không làm lô mới và không nhận đơn đặt làm. Hàng còn trong kho vẫn bán được. Món nằm ở nhóm "Đã dừng sản xuất" cuối Kho thành phẩm; bấm "Làm lại món này" để làm tiếp.
 - **Bán hàng:**
   - **Hàng có sẵn:** app giữ hàng cho đơn (không bán quá số còn), trừ kho khi gửi. Hủy đơn thì trả lại hàng giữ.
   - **Đặt làm:** ghi yêu cầu riêng và hẹn xong, không đụng kho thành phẩm. Bấm "Làm xong" thì app trừ nguyên liệu theo định mức (kể cả khi kho ghi thiếu, vì món đã làm thật).

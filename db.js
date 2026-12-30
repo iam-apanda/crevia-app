@@ -155,7 +155,7 @@ function openStore(sql, images) {
         stores: stores.map(o => ({ ...o })),
         materials: mats.map(m => ({ id: m.id, name: m.name, emoji: m.emoji, unit: m.unit, stock: m.stock, min: m.min, price: m.price, store: m.store_id, photo: m.photo })),
         products: prods.map(p => ({ id: p.id, name: p.name, emoji: p.emoji, minutes: p.minutes, price: p.price, photo: p.photo,
-          category: p.category, style: p.style, keywords: p.keywords, descr: p.descr, sellText: p.sell_text, pack: p.pack,
+          category: p.category, style: p.style, keywords: p.keywords, descr: p.descr, sellText: p.sell_text, pack: p.pack, stopped: p.stopped || 0,
           recipe: recipes.filter(r => r.product_id === p.id).map(r => ({ m: r.material_id, q: r.qty })),
           // giá vốn nguyên liệu tính sẵn: thành viên không xem kho nguyên liệu vẫn định giá được (nếu được xem doanh thu)
           cost: Math.round(recipes.filter(r => r.product_id === p.id).reduce((t, r) => t + r.qty * (mats.find(m => m.id === r.material_id)?.price || 0), 0)) })),
@@ -283,7 +283,8 @@ function openStore(sql, images) {
     async function makeInTx(db, id, n, alloc = [{ v: null, n: Number(n) }]) {
       n = Number(n);
       if (!Number.isInteger(n) || n < 1 || n > 10000) throw bad('Số lượng làm không hợp lệ');
-      if (!await one(db, 'SELECT 1 FROM products WHERE id=?', [id])) throw notFound('thành phẩm');
+      const pr = await one(db, 'SELECT stopped FROM products WHERE id=?', [id]); if (!pr) throw notFound('thành phẩm');
+      if (pr.stopped) throw bad('Món này đã dừng sản xuất. Bấm "Làm lại món này" nếu muốn làm tiếp.');
       const rec = await db.query('SELECT r.qty, m.id, m.name, m.unit, m.stock FROM recipe_items r JOIN materials m ON m.id=r.material_id WHERE r.product_id=? FOR UPDATE OF m', [id]);
       if (!rec.length) throw bad('Thành phẩm chưa có công thức nguyên liệu');
       const short = rec.filter(r => r.stock + 1e-9 < r.qty * n);

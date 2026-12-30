@@ -28,7 +28,7 @@ async function createApp(opts = {}) {
   const HOOK_SECRET = process.env.INSIGHT_HOOK_SECRET || '';
   const PUBLIC_URL = (process.env.INSIGHT_PUBLIC_URL || '').replace(/\/$/, '');
   const insight = createInsight({ sql, apify: opts.apify || createApify(), ai: opts.ai || createAi(),
-    products: () => sql.query('SELECT id, name, category, style, keywords, price FROM products ORDER BY created'),
+    products: () => sql.query('SELECT id, name, category, style, keywords, price FROM products WHERE stopped = 0 ORDER BY created'), // món đã dừng sản xuất không đưa vào phân tích
     monthlyUsd: Number(process.env.INSIGHT_MONTHLY_USD) || 5,
     hookUrl: HOOK_SECRET && PUBLIC_URL ? id => `${PUBLIC_URL}/api/insight/hook?s=${encodeURIComponent(id)}&k=${encodeURIComponent(HOOK_SECRET)}` : null });
   await insight.migrate(); step('bảng Insight xong');
@@ -122,6 +122,7 @@ async function createApp(opts = {}) {
     ['PUT', '/api/variants/:id', (p, b, ctx, st) => { needGoods(ctx); return st.renameVariant(p.id, b); }],
     ['DELETE', '/api/variants/:id', (p, b, ctx, st) => { needGoods(ctx); return st.deleteVariant(p.id); }],
     ['POST', '/api/products/:id/check', (p, b, ctx, st) => { needGoods(ctx); return st.checkStock(p.id, b); }],
+    ['POST', '/api/products/:id/stop', (p, b, ctx, st) => st.setStopped(p.id, b)],
     ['PUT', '/api/products/:id/sell-text', (p, b, ctx, st) => st.setSellText(p.id, b)],
 
     ['POST', '/api/receipts', (p, b, ctx, st) => { needMat(ctx); return st.createReceipt(b); }],

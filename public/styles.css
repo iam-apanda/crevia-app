@@ -751,3 +751,9 @@ html.fest-tet body{background:var(--p2)}
   .tr-day>div:last-child{width:100%}
   .tr-ev{width:100%}
 }
+
+/* Thành phẩm đã dừng sản xuất */
+.stop-note{display:flex;gap:10px;align-items:flex-start;margin:10px 0 4px;padding:10px 12px;border-radius:14px;background:var(--field);color:var(--sub);font-size:13px}
+.stop-note b{display:block;color:var(--text);font-size:14px}
+.sl-prow.stopped{opacity:.6}
+.sl-stopgrp{grid-column:1/-1}

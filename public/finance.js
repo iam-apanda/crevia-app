@@ -154,9 +154,9 @@ function pricingPage(){
   return `<div class="page wide">${head}<div class="sl-form pr-grid"><div class="pr-a">
     <div class="seg" style="margin:0 0 12px">${[['one','Một món'],['set','Set quà / combo']].map(([k,l])=>`<button class="${PR.mode===k?'on':''}" onclick="prSet('mode','${k}')">${l}</button>`).join('')}</div>
     ${set?`<div class="f"><label>Tên set</label><input class="in" maxlength="200" value="${esc(PR.setName)}" oninput="PR.setName=this.value"></div>
-      ${S.products.map(p=>`<div class="sl-step"><span>${esc(p.name)}<small>vốn ${money(cost(p)+(p.pack||0))} · lẻ ${money(p.price)}</small></span>${stepper(`PR.setQty['${p.id}']`,PR.setQty[p.id]||0,0,20)}</div>`).join('')}
+      ${S.products.filter(making).map(p=>`<div class="sl-step"><span>${esc(p.name)}<small>vốn ${money(cost(p)+(p.pack||0))} · lẻ ${money(p.price)}</small></span>${stepper(`PR.setQty['${p.id}']`,PR.setQty[p.id]||0,0,20)}</div>`).join('')}
       <div class="sl-hint">Cộng thêm hộp quà ${money(PR.setBox)} và ${PR.setMins} phút gói mỗi set.</div>`
-    :`<div class="chips sl-chips">${S.products.map(p=>`<button class="chip ${PR.pid===p.id?'on':''}" onclick="PR.pid='${p.id}';PR.mins=${p.minutes};render()">${esc(p.name)}</button>`).join('')}</div>`}
+    :`<div class="chips sl-chips">${S.products.filter(p=>making(p)||p.id===PR.pid).map(p=>`<button class="chip ${PR.pid===p.id?'on':''}" onclick="PR.pid='${p.id}';PR.mins=${p.minutes};render()">${esc(p.name)}</button>`).join('')}</div>`}
 
     </div><div class="pr-h"><div class="box fn-hero" style="margin:14px 0 0"><small>Giá gợi ý · ${esc(PR_CH.find(c=>c[0]===PR.ch)[1])}</small><b>${money(R.sug)}</b><div>${hero}</div></div></div>
 
