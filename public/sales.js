@@ -174,7 +174,9 @@ function vSales(){
   const owed=os.filter(o=>o.status!=='huy').reduce((t,o)=>t+owedOf(o),0), ship=os.filter(o=>o.status==='da').length;
   const F=[['all','Tất cả'],['cho','Chờ tiền'],['lam','Đang làm'],['da','Cần gửi'],['gui','Đã gửi']].concat(os.some(o=>o.status==='huy')?[['huy','Đã hủy']]:[]);
   const shown=os.filter(o=>SL.filter==='all'?o.status!=='huy':o.status===SL.filter);
-  return `${topbar('Bán hàng', isOwner()?`<button class="icon-btn" onclick="openPaymentForm()" aria-label="Mã QR nhận tiền">${icQr(20)}</button>`:'')}
+  const bar=topbar('Bán hàng', isOwner()?`<button class="icon-btn" onclick="openPaymentForm()" aria-label="Mã QR nhận tiền">${icQr(20)}</button>`:'')+salesTabs();
+  if(SL.tab==='pl'&&can('reports')) return bar+vPL();
+  return `${bar}
   <div class="sl-sum">
     ${can('revenue')?`<div><small>Đã thu hôm nay</small><b>${money(gotToday)}</b></div><div><small>Còn phải thu</small><b class="${owed?'warn':''}">${money(owed)}</b></div>`:''}
     <button onclick="SL.filter='da';render()"><small>Cần gửi đi</small><b class="${ship?'blue':''}">${ship} đơn</b></button></div>

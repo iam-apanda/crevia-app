@@ -21,10 +21,26 @@ Quản lý nguyên liệu, thành phẩm, hóa đơn và kế hoạch làm đồ
 4. **Thanh điều hướng dưới cùng:** Trang chủ · Kho · **＋** · Bán hàng · Xu hướng. Giao diện và nhóm: bấm ảnh đại diện ở góc trên hoặc nút ✎ ở Trang chủ.
    - **Kho › Nguyên liệu:** tồn kho từng nguyên liệu. Nút **＋** để thêm. Bấm vào một nguyên liệu để sửa, cộng/trừ nhanh, xem đã dùng ở thành phẩm nào.
    - **Kho › Thành phẩm:** tồn theo màu/size, gợi ý món nên làm thêm. Bấm một món để **Làm xong 1 lô** (cộng kho thành phẩm, trừ nguyên liệu), **Kiểm kho / hàng lỗi**, **Đăng bán nhanh** (chép mô tả + màu còn hàng + giá).
-   - **Bán hàng:** tạo đơn khi khách chốt, theo dõi Chờ tiền → Đang làm → Cần gửi → Đã gửi, gửi QR chuyển khoản cho khách.
+   - **Bán hàng › Đơn hàng:** tạo đơn khi khách chốt, theo dõi Chờ tiền → Đang làm → Cần gửi → Đã gửi, gửi QR chuyển khoản cho khách.
+   - **Bán hàng › Lãi lỗ** (chủ xưởng và thành viên được bật quyền báo cáo): lãi tuần / tháng / quý, tiền đi đâu, lãi theo món, chi phí cố định, khoản chi, tải CSV. Từ đây mở **Định giá & dự báo lãi**.
    - **Công thức thành phẩm:** khai báo nguyên liệu cần cho 1 sản phẩm và thời gian làm. Thiếu nguyên liệu trong kho thì chọn **＋ Nguyên liệu mới…** (hoặc bấm **Tạo nguyên liệu mới**): một bảng mở chồng lên, lưu xong bạn quay lại thành phẩm với nguyên liệu đã chọn sẵn, không phải nhập lại gì.
    - **Hóa đơn:** **Chụp ảnh** (mở camera) hoặc **Thư viện** (chọn ảnh có sẵn), chọn nơi mua, nhập số lượng và đơn giá. Lưu hóa đơn thì kho tự cộng.
-   - **Kế hoạch:** nhập số ngày và số giờ rảnh mỗi ngày, chọn kiểu ưu tiên, app gợi ý món nên làm và nguyên liệu cần mua thêm.
+   - **Lãi lỗ** (Bán hàng › Lãi lỗ):
+  - Chọn **Tuần này / Tháng này / Quý này** (theo giờ trên điện thoại). Lãi của kỳ, biên lãi, so với kỳ trước, biểu đồ doanh thu (7 ngày, 6 tháng hoặc 4 quý).
+  - Doanh thu tính theo đơn tạo trong kỳ, trừ đơn hủy, đã trừ giảm giá. Giá vốn là giá nguyên liệu lúc tạo đơn.
+  - **Tiền đi đâu:** giá vốn nguyên liệu, bao bì, ship shop chịu, quảng cáo, hàng hỏng / thất lạc, phí sàn & khác, chi phí cố định.
+  - **Lãi theo từng món:** doanh thu − giá vốn − phần bao bì, ship, quảng cáo chia theo doanh thu từng món. App chỉ ra món lãi thấp nhất.
+  - **Chi phí cố định:** khoản trả đều hằng tháng (chỗ làm, điện nước, phần mềm…). Báo cáo tuần tính 7/30, quý tính 3 tháng.
+  - **Khoản chi:** Quảng cáo, Bao bì, Ship, Dụng cụ, Phí sàn / khác. Bật "Lặp lại hằng tháng" thì khoản đó thành chi phí cố định. Ship shop chịu và hàng hỏng khi kiểm kho do app tự ghi.
+  - **Tải báo cáo (CSV):** tải file về máy, mở bằng Excel hoặc Google Sheets. App không tự gửi báo cáo đi đâu.
+- **Định giá & dự báo lãi** (từ Lãi lỗ hoặc nút "Định giá món này" ở trang thành phẩm):
+  - Vốn 1 món = nguyên liệu + bao bì (nhập ở form thành phẩm) + công (số phút × giá công/giờ).
+  - Giá gợi ý = vốn ÷ (1 − phí kênh − lãi mong muốn), làm tròn lên 5.000đ. Bảng giá cho 4 kênh: bán trực tiếp, Instagram / Facebook, TikTok Shop, Shopee. Phí mặc định (0 / 0 / 8 / 10%) chỉ là số mẫu, hãy sửa theo phí thật.
+  - **Set quà / combo:** chọn món và số lượng, cộng hộp quà 25.000đ và 10 phút gói (đổi được), so với giá mua lẻ. "Tạo set này" tạo thành phẩm mới với công thức gộp.
+  - **Dự báo 1 tháng:** số bán được, tiền quảng cáo, phần chi phí cố định của món (chia theo doanh thu 30 ngày qua). Lãi tháng nếu giữ giá cũ và nếu dùng giá gợi ý.
+  - **Điểm hòa vốn:** số món/tháng cần bán để trả đủ chi phí cố định và quảng cáo.
+  - "Dùng giá" đổi giá bán của món. Chủ xưởng lưu được giá công, lãi mong muốn và phí từng kênh làm mặc định.
+- **Kế hoạch:** nhập số ngày và số giờ rảnh mỗi ngày, chọn kiểu ưu tiên, app gợi ý món nên làm và nguyên liệu cần mua thêm.
    - **Bảng tin:** ai trong nhóm vừa thêm, nhập, làm gì.
 5. **Dùng ở đâu cũng được:** chỉ cần Wi-Fi hoặc 4G, không cần bật máy tính.
 
@@ -175,7 +191,9 @@ Mỗi người chọn tên mình rồi nhập mã PIN. Nếu nhóm chỉ có 1 n
 | Xem và sửa kho nguyên liệu, hóa đơn, nơi mua | ✓ | nếu được bật **Xem kho nguyên liệu** |
 | Xem tồn kho thành phẩm, kiểm kho, thêm màu/size | ✓ | nếu được bật **Xem kho thành phẩm** |
 | Xem tổng doanh thu, giá vốn, lãi, giá mua nguyên liệu | ✓ | nếu được bật **Xem doanh thu** |
-| Xem báo cáo theo kỳ (Lãi lỗ, sẽ có ở bản sau) | ✓ | nếu được bật **Xem báo cáo theo kỳ** |
+| Xem Lãi lỗ, thêm khoản chi và chi phí cố định, tải CSV | ✓ | nếu được bật **Xem báo cáo theo kỳ** |
+| Định giá & dự báo lãi, đổi giá bán theo gợi ý, tạo set quà | ✓ | nếu được bật **Xem doanh thu** |
+| Lưu giá công, lãi mong muốn, phí từng kênh làm mặc định | ✓ | |
 | Ghi lô sản xuất, sửa thông tin thành phẩm, kế hoạch | ✓ | ✓ |
 | Đổi giao diện chung (ảnh bìa, ảnh đại diện, tên thương hiệu, bảng màu, bật/tắt giao diện lễ hội) | ✓ | ✓ |
 | Mã QR nhận tiền của shop, xuất bản sao lưu | ✓ | |
@@ -331,6 +349,7 @@ server.js        lối vào khi chạy trên máy: handler.js + phục vụ publ
 auth.js          tài khoản, mã PIN (scrypt), phiên đăng nhập, khóa khi sai PIN, quyền chủ xưởng
 db.js            schema Postgres, kiểm tra dữ liệu, nghiệp vụ kho (transaction)
 lib/sales.js     bán hàng + kho thành phẩm: đơn, thu tiền, màu/size, kiểm kho, QR nhận tiền
+lib/finance.js   lãi lỗ theo kỳ, khoản chi, chi phí cố định, CSV, cài đặt định giá, set quà
 lib/sql.js       kết nối Postgres: Supabase (thư viện postgres) hoặc PGlite trên máy
 lib/images.js    lưu ảnh: Supabase Storage hoặc thư mục data/uploads
 lib/insight/     Crevia Insight, tách riêng khỏi phần kho để sau này dùng độc lập:
@@ -338,7 +357,7 @@ lib/insight/     Crevia Insight, tách riêng khỏi phần kho để sau này d
                    apify.js, claude.js (gợi ý từ khóa + phân tích, trả JSON theo schema), metrics.js (chấm điểm shop), seasons.js (dịp lễ)
 scripts/         import-sqlite.js: chuyển dữ liệu từ bản cũ (SQLite)
 vercel.json      cấu hình Vercel: thư mục tĩnh public/, vùng Singapore, chuyển /api/* về api/index.js
-public/          giao diện: index.html, styles.css, app.js (vanilla JS, không cần build), insight.js (tab Xu hướng), sales.js (Bán hàng, Kho › Thành phẩm), brand.js (logo CREVIA vẽ theo màu theme), tet.js (giao diện Tết), icon PNG/SVG
+public/          giao diện: index.html, styles.css, app.js (vanilla JS, không cần build), insight.js (tab Xu hướng), sales.js (Bán hàng, Kho › Thành phẩm), finance.js (Lãi lỗ, Định giá), brand.js (logo CREVIA vẽ theo màu theme), tet.js (giao diện Tết), icon PNG/SVG
 test/            test API và đăng nhập (npm test)
 demo/            bản demo UI/UX ban đầu (chỉ để tham khảo, vẫn dùng bảng màu cũ)
 ```

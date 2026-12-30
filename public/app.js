@@ -100,7 +100,7 @@ const store = id => S.stores.find(x=>x.id===id);
 function ago(ts){const d=(Date.now()-ts)/1000; if(d<60)return'vừa xong'; if(d<3600)return Math.floor(d/60)+' phút'; if(d<86400)return Math.floor(d/3600)+' giờ'; if(d<86400*7)return Math.floor(d/86400)+' ngày'; return new Date(ts).toLocaleDateString('vi-VN');}
 function dur(m){m=Math.round(m);const h=Math.floor(m/60),mm=m%60; return [h?h+' giờ':'',mm?mm+' phút':''].filter(Boolean).join(' ') || '0 phút';}
 function canMake(p){ if(!p.recipe.length) return 0; return Math.min(...p.recipe.map(r=>{const m=mat(r.m);return m&&r.q>0?Math.floor(m.stock/r.q+1e-9):0}));}
-function cost(p){return p.recipe.reduce((s,r)=>{const m=mat(r.m);return s+(m?m.price*r.q:0)},0)}
+function cost(p){return p.cost!=null?p.cost:p.recipe.reduce((s,r)=>{const m=mat(r.m);return s+(m?m.price*r.q:0)},0)} // máy chủ tính sẵn
 function low(m){return m.min>0 && m.stock<=m.min}
 function img(src, emoji, cls=''){return src?`<img src="${esc(src)}" alt="" loading="lazy">`:`<div class="ph ${cls}"><span>${emoji||'✿'}</span></div>`}
 // Ảnh đại diện shop ở màn đăng nhập: giống hệt trang chủ (ảnh đã tải lên, hoặc chữ cái đầu của tên shop)
@@ -403,7 +403,7 @@ function openStoreFilter(){sheet(()=>`<h2>Lọc theo nơi mua</h2><div class="le
    ========================================================= */
 function openProduct(id){U.anim=true;U.page=()=>productPage(id);render()}
 function productPage(id){
-  const p=prod(id); if(!p){U.page=null;return ''} const c=canMake(p), cst=cost(p);
+  const p=prod(id); if(!p){U.page=null;return ''} const c=canMake(p), cst=cost(p)+(p.pack||0); // giá vốn = nguyên liệu + bao bì
   return `<div class="page">
   <div class="d-hero">${img(p.photo,p.emoji)}<div class="d-top"><button onclick="U.page=U.back;U.back=null;render()" aria-label="Quay lại">${ic.back(20)}</button><button onclick="openProductForm('${p.id}')" aria-label="Sửa">${ic.edit(18)}</button></div></div>
   <div class="d-body">
@@ -416,6 +416,7 @@ function productPage(id){
     <div class="recipe">${p.recipe.length?p.recipe.map(r=>{const m=mat(r.m); if(!m) return ''; const ok=m.stock>=r.q-1e-9;
       return `<div class="rrow" onclick="openMaterial('${m.id}')"><span class="dot ${ok?'':'no'}"></span><span class="nm">${m.emoji} ${esc(m.name)}</span><span class="need">${num(r.q)} ${esc(m.unit)}</span><span class="have">kho: ${num(m.stock)}</span></div>`}).join(''):'<div style="color:var(--muted)">Chưa có nguyên liệu — bấm ✎ để thêm.</div>'}</div>
     <div style="font-size:12.5px;color:var(--muted);margin-top:6px">Kho nguyên liệu đủ làm thêm ${c} sp.</div>`:''}
+    ${can('revenue')?`<button class="ghost" style="margin-top:14px" onclick="openPricing('${p.id}')">${icTag(18)} Định giá món này</button>`:''}
     ${sellSection(p)}
     ${movesSection(p)}
     ${S.me?.role==='owner'?`<button class="ghost" style="margin-top:14px" onclick="U.page=null;U.view='trend';TR.tab='scan';trLoad().then(()=>trOpenScan({mode:'product',productIds:['${p.id}']}))">${trIc(18)} Tìm xu hướng cho món này</button>`:''}
@@ -496,6 +497,7 @@ function openAdd(){sheet(()=>`<h2>Thêm mới</h2><div class="lead">Bạn muốn
      ['openProductForm()',ic.gift,'Tạo thành phẩm','Định mức nguyên liệu + thời gian làm'],
      ...(can('mat')?[['openReceiptForm()',ic.receipt,'Thêm hóa đơn mua','Chụp hóa đơn, lưu địa chỉ, tự cộng kho']]:[]),
      ['openPlanner()',ic.clock,'Lên kế hoạch làm đồ','Gợi ý món theo kho và thời gian rảnh'],
+     ...(can('reports')?[['openExpenseForm()',ic.receipt,'Thêm khoản chi','Quảng cáo, bao bì, ship… hoặc chi phí cố định hằng tháng']]:[]),
      ...(can('mat')?[['openImport()',ic.file,'Nhập từ file','CSV / Excel (lưu dạng CSV)']]:[])]
    .map(([f,i,t,s])=>`<button class="opt" onclick="${f}"><span class="oi">${i(22)}</span><span><b>${t}</b><small>${s}</small></span></button>`).join('')}`)}
 
@@ -604,6 +606,7 @@ function openProductForm(id){
     <div class="f"><label>Tên thành phẩm</label><input class="in" name="name" required maxlength="200" value="${esc(p?.name||'')}" placeholder="VD: Kẹp tóc nơ lụa"></div>
     <div class="f2"><div class="f"><label>Thời gian làm (phút / sp)</label><input class="in" name="minutes" type="number" min="1" required value="${p?.minutes??''}" placeholder="45"></div>
     <div class="f"><label>Giá bán (đ)</label><input class="in" name="price" type="number" min="0" value="${p?.price??''}"></div></div>
+    ${can('revenue')?`<div class="f"><label>Bao bì cho 1 sp (đ) · dùng khi định giá</label><input class="in" name="pack" type="number" min="0" value="${p?.pack??''}" placeholder="VD: 6000"></div>`:''}
     <div class="f"><label>Mô tả ngắn (dùng khi đăng bán)</label><textarea class="in" name="descr" rows="2" maxlength="500" placeholder="VD: Scrunchie lụa may tay, mềm, không làm gãy tóc.">${esc(p?.descr||'')}</textarea></div>
     ${trProductFields(p)}
     ${can('mat')?`
@@ -617,7 +620,7 @@ function openProductForm(id){
   </form>`})}
 async function saveProduct(e,id){e.preventDefault();const form=e.target,fd=new FormData(form),ms=fd.getAll('rm'),qs=fd.getAll('rq');
   const body={name:fd.get('name'),minutes:fd.get('minutes'),price:fd.get('price'),photo:fd.get('photo')||null,
-    category:fd.get('category')||'',style:fd.get('style')||'',keywords:fd.get('keywords')||'',descr:fd.get('descr')||'',
+    category:fd.get('category')||'',style:fd.get('style')||'',keywords:fd.get('keywords')||'',descr:fd.get('descr')||'',...(can('revenue')?{pack:fd.get('pack')||0}:{}),
     ...(can('mat')?{recipe:ms.map((m,i)=>({m,q:+qs[i]})).filter(r=>r.m&&r.m!==NEW_MAT)}:{})};
   await submitting(form,async()=>{
     let newId=id;

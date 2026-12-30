@@ -1,6 +1,7 @@
 // Lớp dữ liệu: Postgres (Supabase khi chạy trên Vercel, PGlite khi chạy trên máy / khi test).
 const crypto = require('crypto');
 const { salesFor, SALES_SCHEMA, SALES_TABLES } = require('./lib/sales');
+const { financeFor, FINANCE_SCHEMA, FINANCE_TABLES } = require('./lib/finance');
 
 const uid = p => p + crypto.randomBytes(5).toString('hex');
 const round = n => Math.round(n * 1000) / 1000;
@@ -10,7 +11,7 @@ const bad = msg => new HttpError(400, msg);
 const notFound = what => new HttpError(404, `Không tìm thấy ${what}`);
 
 // Thời gian lưu dạng mili-giây trong cột double precision (vừa khít, không bị đổi thành chuỗi như bigint).
-const TABLES = ['settings', 'stores', 'materials', 'products', 'recipe_items', 'receipts', 'receipt_items', 'users', 'sessions', 'logs', 'log_likes', 'login_fails', ...SALES_TABLES];
+const TABLES = ['settings', 'stores', 'materials', 'products', 'recipe_items', 'receipts', 'receipt_items', 'users', 'sessions', 'logs', 'log_likes', 'login_fails', ...SALES_TABLES, ...FINANCE_TABLES];
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (key text PRIMARY KEY, value text NOT NULL);
 CREATE TABLE IF NOT EXISTS stores (
@@ -54,7 +55,7 @@ CREATE TABLE IF NOT EXISTS login_fails (key text PRIMARY KEY, n integer NOT NULL
 CREATE TABLE IF NOT EXISTS qr_logins (
   token_hash text PRIMARY KEY, user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires double precision NOT NULL);
 ALTER TABLE qr_logins ENABLE ROW LEVEL SECURITY;
-` + SALES_SCHEMA +
+` + SALES_SCHEMA + FINANCE_SCHEMA +
 // Supabase tự mở API REST cho mọi bảng trong schema public. Bật RLS mà không tạo policy nào → API đó không đọc/ghi được;
 // app vẫn dùng bình thường vì kết nối thẳng bằng tài khoản postgres (bỏ qua RLS).
 TABLES.map(t => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`).join('\n');
@@ -114,6 +115,7 @@ function openStore(sql, images) {
     // chạy fn trong transaction, xong mới dọn ảnh cũ
     const write = async fn => { const junk = []; const r = await sql.tx(t => fn(t, junk)); await cleanup(junk); return r; };
     const sales = salesFor({ sql, actor, write, one, str, numv, storeImage, uid, bad, notFound, HttpError, getSetting, setSetting, addLog });
+    const finance = financeFor({ sql, actor, write, one, str, numv, uid, bad, notFound, getSetting, setSetting });
 
     /* ---------- nơi mua ---------- */
     async function createStore(db, b) {
@@ -134,7 +136,7 @@ function openStore(sql, images) {
 
     /* ---------- trạng thái đầy đủ cho giao diện ---------- */
     async function state() {
-      const [profile, plan, stores, mats, prods, recipes, receipts, ritems, logs, sold] = await Promise.all([
+      const [profile, plan, stores, mats, prods, recipes, receipts, ritems, logs, sold, pricing, fixedMonthly] = await Promise.all([
         getSetting(sql, 'profile', {}), getSetting(sql, 'plan', null),
         sql.query('SELECT id,name,address,type FROM stores ORDER BY created'),
         sql.query('SELECT * FROM materials ORDER BY created'),
@@ -146,19 +148,21 @@ function openStore(sql, images) {
         sql.query(`SELECT l.*, (SELECT COUNT(*) FROM log_likes k WHERE k.log_id=l.id)::int AS lk,
                      EXISTS(SELECT 1 FROM log_likes k WHERE k.log_id=l.id AND k.user_id=?)::int AS mine
                    FROM logs l ORDER BY ts DESC LIMIT 300`, [actor]),
-        sales.salesState(),
+        sales.salesState(), finance.pricing(), finance.fixedMonthly(),
       ]);
       return {
         profile: { ...DEFAULT_PROFILE, ...profile }, plan,
         stores: stores.map(o => ({ ...o })),
         materials: mats.map(m => ({ id: m.id, name: m.name, emoji: m.emoji, unit: m.unit, stock: m.stock, min: m.min, price: m.price, store: m.store_id, photo: m.photo })),
         products: prods.map(p => ({ id: p.id, name: p.name, emoji: p.emoji, minutes: p.minutes, price: p.price, photo: p.photo,
-          category: p.category, style: p.style, keywords: p.keywords, descr: p.descr, sellText: p.sell_text,
-          recipe: recipes.filter(r => r.product_id === p.id).map(r => ({ m: r.material_id, q: r.qty })) })),
+          category: p.category, style: p.style, keywords: p.keywords, descr: p.descr, sellText: p.sell_text, pack: p.pack,
+          recipe: recipes.filter(r => r.product_id === p.id).map(r => ({ m: r.material_id, q: r.qty })),
+          // giá vốn nguyên liệu tính sẵn: thành viên không xem kho nguyên liệu vẫn định giá được (nếu được xem doanh thu)
+          cost: Math.round(recipes.filter(r => r.product_id === p.id).reduce((t, r) => t + r.qty * (mats.find(m => m.id === r.material_id)?.price || 0), 0)) })),
         receipts: receipts.map(r => ({ id: r.id, store: r.store_id, date: r.date, photo: r.photo, total: r.total, note: r.note,
           items: ritems.filter(i => i.receipt_id === r.id).map(i => ({ m: i.material_id, q: i.qty, p: i.price })) })),
         logs: logs.map(l => ({ id: l.id, type: l.type, ts: l.ts, ref: l.ref, n: l.n, user: l.user_id, likes: l.likes + l.lk - l.mine, liked: !!l.mine })),
-        ...sold,
+        ...sold, pricing, fixedMonthly,
       };
     }
 
@@ -248,7 +252,7 @@ function openStore(sql, images) {
       return { name: str(b.name, 'tên thành phẩm', { required: true }), minutes: Math.round(numv(b.minutes, 'thời gian')),
         price: numv(b.price, 'giá bán'), emoji: str(b.emoji, 'biểu tượng', { max: 8 }) || '🎁', recipe,
         category: str(b.category, 'dòng hàng', { max: 80 }), style: str(b.style, 'phong cách', { max: 200 }), keywords: str(b.keywords, 'từ khóa', { max: 500 }),
-        descr: str(b.descr, 'mô tả', { max: 500 }) };
+        descr: str(b.descr, 'mô tả', { max: 500 }), pack: numv(b.pack, 'bao bì') };
     }
     const writeRecipe = async (db, id, recipe) => {
       await db.query('DELETE FROM recipe_items WHERE product_id=?', [id]);
@@ -256,17 +260,17 @@ function openStore(sql, images) {
     };
     const createProduct = b => write(async (db, junk) => {
       const f = await productFields(db, b), id = uid('p');
-      await db.query('INSERT INTO products(id,name,emoji,minutes,price,photo,created,category,style,keywords,descr) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-        [id, f.name, f.emoji, f.minutes, f.price, await storeImage(b.photo, null, junk), Date.now(), f.category, f.style, f.keywords, f.descr]);
+      await db.query('INSERT INTO products(id,name,emoji,minutes,price,photo,created,category,style,keywords,descr,pack) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+        [id, f.name, f.emoji, f.minutes, f.price, await storeImage(b.photo, null, junk), Date.now(), f.category, f.style, f.keywords, f.descr, f.pack]);
       await writeRecipe(db, id, f.recipe); await addLog(db, 'product', id);
       return { id };
     });
     const updateProduct = (id, b) => write(async (db, junk) => {
       const old = await one(db, 'SELECT * FROM products WHERE id=?', [id]); if (!old) throw notFound('thành phẩm');
       // Form cũ không gửi hồ sơ Insight: giữ nguyên giá trị đang có
-      const f = await productFields(db, { emoji: old.emoji, category: old.category, style: old.style, keywords: old.keywords, descr: old.descr, ...b });
-      await db.query('UPDATE products SET name=?,emoji=?,minutes=?,price=?,photo=?,category=?,style=?,keywords=?,descr=? WHERE id=?',
-        [f.name, f.emoji, f.minutes, f.price, await storeImage(b.photo, old.photo, junk), f.category, f.style, f.keywords, f.descr, id]);
+      const f = await productFields(db, { emoji: old.emoji, category: old.category, style: old.style, keywords: old.keywords, descr: old.descr, pack: old.pack, ...b });
+      await db.query('UPDATE products SET name=?,emoji=?,minutes=?,price=?,photo=?,category=?,style=?,keywords=?,descr=?,pack=? WHERE id=?',
+        [f.name, f.emoji, f.minutes, f.price, await storeImage(b.photo, old.photo, junk), f.category, f.style, f.keywords, f.descr, f.pack, id]);
       if (b.recipe !== undefined) await writeRecipe(db, id, f.recipe); // không gửi công thức = giữ nguyên
       return { id };
     });
@@ -388,6 +392,21 @@ function openStore(sql, images) {
         await db.query('INSERT INTO variants(id,product_id,name,stock,created) VALUES(?,?,?,?,?)', [id('v' + i), id(p), n, s, t + i]);
       for (const [vi, p, n, d] of [[0, 'p1', 2, 3], [1, 'p1', 1, 6], [0, 'p1', 2, 10], [3, 'p3', 1, 5], [3, 'p3', 2, 18], [2, 'p2', 1, 9]])
         await db.query('INSERT INTO stock_moves(id,product_id,variant_id,kind,n,ts,user_id) VALUES(?,?,?,?,?,?,?)', [uid('k'), id(p), id('v' + vi), 'sold', -n, now - d * DAY, actor]);
+      // vài đơn đã bán, khoản chi và chi phí cố định để màn Bán hàng và Lãi lỗ có số liệu xem thử
+      const O = [[1001, 'p1', 'v0', 2, 120000, 'TikTok', 3], [1002, 'p3', 'v3', 1, 150000, 'Instagram', 5], [1003, 'p1', 'v1', 1, 120000, 'Facebook', 6],
+        [1004, 'p2', 'v2', 1, 95000, 'Gặp trực tiếp', 9], [1005, 'p3', 'v3', 2, 150000, 'TikTok', 18], [1006, 'p1', 'v0', 2, 120000, 'TikTok', 35]];
+      const COST = { p1: 24 * 800 + .3 * 3000 + 12000, p2: .5 * 22000 + 20 * 150 + 2500 + 3500, p3: 90 * 180 + 6 * 4000 + 15000 };
+      for (const [num, p, v, q, price, ch, d] of O) {
+        const oid = uid('o'), ts = now - d * DAY;
+        await db.query(`INSERT INTO orders(id,num,kind,status,customer,channel,carrier,subtotal,total,pay,paid,created,updated,sent_at,user_id)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, [oid, num, 'ready', 'gui', 'Khách mẫu', ch, 'GHTK', q * price, q * price, 'ck', q * price, ts, ts, ts, actor]);
+        await db.query('INSERT INTO order_items(order_id,product_id,variant_id,name,qty,price,cost) VALUES(?,?,?,?,?,?,?)', [oid, id(p), id(v), P.find(x => x[0] === p)[1], q, price, COST[p]]);
+        await db.query('INSERT INTO payments(id,order_id,amount,method,ts,user_id) VALUES(?,?,?,?,?,?)', [uid('pay'), oid, q * price, 'ck', ts, actor]);
+      }
+      for (const [n, a, d] of [['Chia chỗ ở xưởng chung', 800000, 5], ['Điện, nước, mạng', 250000, 10]])
+        await db.query('INSERT INTO fixed_costs(id,name,amount,day,created,user_id) VALUES(?,?,?,?,?,?)', [uid('fx'), n, a, d, t, actor]);
+      for (const [c, a, n, d] of [['Quảng cáo', 200000, 'Đẩy video vòng tay TikTok', 2], ['Bao bì', 180000, 'Hộp giấy kraft + ruy băng', 4]])
+        await db.query('INSERT INTO expenses(id,ts,category,amount,note,user_id) VALUES(?,?,?,?,?,?)', [uid('e'), now - d * DAY, c, a, n, actor]);
       const R = [['r1', 's1', 2, [['m1', 200, 800], ['m3', 10, 12000]]], ['r2', 's2', 6, [['m4', 10, 22000], ['m6', 20, 2500]]], ['r3', 's4', 11, [['m8', 2000, 180], ['m10', 12, 15000]]]];
       for (const [k, s, d, its] of R) {
         await db.query('INSERT INTO receipts(id,store_id,date,total,created) VALUES(?,?,?,?,?)', [id(k), id(s), now - d * DAY, its.reduce((a, [, qq, p]) => a + qq * p, 0), now - d * DAY]);
@@ -404,7 +423,7 @@ function openStore(sql, images) {
 
     return { state, updateProfile, updateStore, deleteStore, createMaterial, updateMaterial, deleteMaterial, adjustMaterial, importMaterials,
       createProduct, updateProduct, deleteProduct, makeProduct, createReceipt, deleteReceipt, toggleLike, setPlan, planDone, seed, exportAll,
-      createStore: b => write(db => createStore(db, b)), ...sales, salesState: undefined, addGoods: undefined, parseAlloc: undefined };
+      createStore: b => write(db => createStore(db, b)), ...sales, salesState: undefined, addGoods: undefined, parseAlloc: undefined, finance };
   }
 
   const profile = async () => ({ ...DEFAULT_PROFILE, ...await getSetting(sql, 'profile', {}) });
