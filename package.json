@@ -14,6 +14,7 @@
     "import:sqlite": "node scripts/import-sqlite.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@electric-sql/pglite": "^0.6.3",
     "postgres": "^4.3.0",
     "qrcode": "^1.5.4"

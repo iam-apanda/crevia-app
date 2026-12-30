@@ -212,7 +212,7 @@ function coverPattern(){
 function render(){
   applyTheme();
   const sc = $('#sc'), y = sc ? sc.scrollTop : 0, pg = $('.page'), py = pg ? pg.scrollTop : 0, hadPage = !!pg;
-  const v = {home:vHome, stock:vStock, products:vProducts, theme:vTheme}[U.view]();
+  const v = {home:vHome, stock:vStock, products:vProducts, trend:vTrend, theme:vTheme}[U.view]();
   const l2 = $('#layer2');
   $('#app').innerHTML = `<div class="scroll" id="sc">${v}</div>${nav()}${U.page?U.page():''}${U.sheet?`<div class="scrim" onclick="closeSheet()"></div><div class="sheet"><div class="grab"></div>${U.sheet()}</div>`:''}`;
   if(l2 && U.sheet) $('#app').appendChild(l2); // bảng thứ hai (nếu đang mở) vẫn nằm trên cùng
@@ -223,7 +223,7 @@ function render(){
 function go(v){U.view=v;U.page=null;U.sheet=null;U.back=null;render();$('#sc').scrollTop=0}
 function nav(){
   const b=(v,icon,lb)=>`<button class="${U.view===v?'on':''}" onclick="go('${v}')" aria-label="${lb}">${icon(25)}</button>`;
-  return `<nav class="nav">${b('home',ic.home,'Trang chủ')}${b('stock',ic.box,'Kho nguyên liệu')}<button class="plus" onclick="openAdd()" aria-label="Thêm">${ic.plus(24)}</button>${b('products',ic.gift,'Thành phẩm')}${b('theme',ic.brush,'Giao diện')}</nav>`;
+  return `<nav class="nav">${b('home',ic.home,'Trang chủ')}${b('stock',ic.box,'Kho nguyên liệu')}<button class="plus" onclick="openAdd()" aria-label="Thêm">${ic.plus(24)}</button>${b('products',ic.gift,'Thành phẩm')}${b('trend',trIc,'Xu hướng')}${b('theme',ic.brush,'Giao diện')}</nav>`;
 }
 function topbar(title,right=''){return `<div class="topbar">${avatarHTML('mini-av')}<h1>${title}</h1>${right}</div>`}
 function closeSheet(){closeSheet2();U.sheet=null;render()}
@@ -430,6 +430,7 @@ function productPage(id){
         <button class="go" onclick="makeBatch('${p.id}')" aria-label="Ghi nhận đã làm">${ic.arrow(26)}</button></div>
       <div style="font-size:12px;color:var(--muted);margin-top:8px">Bấm mũi tên khi đã làm xong: kho sẽ tự trừ nguyên liệu.</div>
     </div>
+    ${S.me?.role==='owner'?`<button class="ghost" style="margin-top:14px" onclick="U.page=null;U.view='trend';TR.tab='scan';trLoad().then(()=>trOpenScan({mode:'product',productIds:['${p.id}']}))">${trIc(18)} Tìm xu hướng cho món này</button>`:''}
   </div></div>`;
 }
 async function makeBatch(id){const p=prod(id),n=U.batch;
@@ -618,6 +619,7 @@ function openProductForm(id){
     <div class="f"><label>Tên thành phẩm</label><input class="in" name="name" required maxlength="200" value="${esc(p?.name||'')}" placeholder="VD: Kẹp tóc nơ lụa"></div>
     <div class="f2"><div class="f"><label>Thời gian làm (phút / sp)</label><input class="in" name="minutes" type="number" min="1" required value="${p?.minutes??''}" placeholder="45"></div>
     <div class="f"><label>Giá bán (đ)</label><input class="in" name="price" type="number" min="0" value="${p?.price??''}"></div></div>
+    ${trProductFields(p)}
     <label style="font-size:12.5px;font-weight:600;color:var(--muted)">Nguyên liệu cần cho 1 sản phẩm</label>
     <div id="rows">${S.materials.length?(p?.recipe?.length?p.recipe:[{}]).map(recipeRow).join(''):''}</div>
     ${S.materials.length?'':`<div class="note" id="noMat">Kho chưa có nguyên liệu nào. Bấm <b>Tạo nguyên liệu mới</b> để thêm ngay tại đây, thông tin thành phẩm bạn đã nhập vẫn được giữ.</div>`}
@@ -627,7 +629,8 @@ function openProductForm(id){
     ${p?`<button type="button" class="del" onclick="delProduct('${p.id}')">Xóa thành phẩm</button>`:''}
   </form>`})}
 async function saveProduct(e,id){e.preventDefault();const form=e.target,fd=new FormData(form),ms=fd.getAll('rm'),qs=fd.getAll('rq');
-  const body={name:fd.get('name'),minutes:fd.get('minutes'),price:fd.get('price'),photo:fd.get('photo')||null,recipe:ms.map((m,i)=>({m,q:+qs[i]})).filter(r=>r.m&&r.m!==NEW_MAT)};
+  const body={name:fd.get('name'),minutes:fd.get('minutes'),price:fd.get('price'),photo:fd.get('photo')||null,
+    category:fd.get('category')||'',style:fd.get('style')||'',keywords:fd.get('keywords')||'',recipe:ms.map((m,i)=>({m,q:+qs[i]})).filter(r=>r.m&&r.m!==NEW_MAT)};
   await submitting(form,async()=>{
     let newId=id;
     const ok=await act(async()=>{const r=id?await api('PUT',`/api/products/${id}`,body):await api('POST','/api/products',body);newId=r.id},'Đã lưu thành phẩm');
