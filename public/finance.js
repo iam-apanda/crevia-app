@@ -37,6 +37,7 @@ function vPL(){
   const worst=d.products.length>1?d.products[d.products.length-1]:null;
   const share=(v)=>s.rev?Math.max(2,Math.min(100,Math.round(Math.abs(v)/s.rev*100))):2;
   return `<div class="chips">${per.map(([k,l])=>`<button class="chip ${FN.period===k?'on':''}" onclick="fnPeriod('${k}')">${l}</button>`).join('')}</div>
+  <div class="fn-grid"><div class="fn-col">
   <div class="box fn-hero"><small>Lãi ${esc(d.label.toLowerCase())}</small><b class="${s.profit<0?'warn':''}">${money(s.profit)}</b>
     <div>Doanh thu ${money(s.rev)} · ${s.orders} đơn${s.rev?` · biên lãi ${m}%`:''}</div>
     ${d.prev.rev||d.prev.profit?`<div class="fn-cmp">${cmpLine(s,d.prev)} so với ${esc(d.prevLabel)}</div>`:`<div class="fn-cmp">Chưa có số liệu ${esc(d.prevLabel)} để so sánh</div>`}
@@ -53,6 +54,7 @@ function vPL(){
     <div class="sl-hint" style="padding:0 16px">Lãi = doanh thu − giá vốn − phần bao bì, ship, quảng cáo chia theo doanh thu từng món.${worst?` ${esc(worst.name)} ${worst.profit<0?'đang lỗ: thử tăng giá hoặc bán kèm trong set.':'lãi thấp nhất kỳ này.'}`:''}</div>`
     :`<div class="empty" style="padding:16px">Chưa có đơn nào trong kỳ.</div>`}
   ${can('revenue')?`<button class="fn-card" onclick="openPricing()"><span class="oi">${icTag(22)}</span><div><b>Định giá & dự báo lãi</b><small>Tính giá bán theo vốn, công, phí từng kênh. Xem bán bao nhiêu thì hòa vốn.</small></div>${ic.arrow(18)}</button>`:''}
+  </div><div class="fn-col">
 
   <div class="sl-h" style="margin:22px 16px 6px">Chi phí cố định <span class="muted" style="font-weight:500;font-size:13px">${money(d.fixedMonthly)}/tháng</span><a class="sl-edit" onclick="openFixedForm()">+ Thêm</a></div>
   ${d.fixed.length?`<div class="fn-list">${d.fixed.map(f=>`<button onclick="openFixedForm('${f.id}')"><span>${esc(f.name)}<small>ngày ${f.day} hằng tháng</small></span><b>${money(f.amount)}</b></button>`).join('')}</div>
@@ -68,7 +70,8 @@ function vPL(){
 
   <div style="padding:18px 16px 30px">
     <a class="ghost" style="display:flex;justify-content:center;gap:8px;text-decoration:none" href="/api/finance/csv?period=${FN.period}&tz=${tzNow()}" download>${ic.download(18)} Tải báo cáo (CSV)</a>
-    <div class="sl-hint" style="text-align:center">Mở bằng Excel hoặc Google Sheets. App không tự gửi báo cáo đi đâu.</div></div>`;
+    <div class="sl-hint" style="text-align:center">Mở bằng Excel hoặc Google Sheets. App không tự gửi báo cáo đi đâu.</div></div>
+  </div></div>`;
 }
 const icTag = s => I('<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/>', s);
 
@@ -148,16 +151,16 @@ function pricingPage(){
   if(set) hero=R.retail?`Mua lẻ ${money(R.retail)}${R.retail>R.sug?` · khách tiết kiệm ${money(R.retail-R.sug)}`:R.retail===R.sug?' · bằng giá mua lẻ, khách chưa được lợi gì khi mua set':' · giá set cao hơn mua lẻ, nên bớt lãi hoặc đổi món'}`:'Chọn món cho set';
   else { const d=R.cur?Math.round((R.sug-R.cur)/R.cur*100):100; hero=R.cur?`Đang bán ${money(R.cur)} · ${Math.abs(d)<5?'giá hiện tại đã hợp lý':d>0?`thấp hơn gợi ý ${d}%`:`cao hơn gợi ý ${-d}%`}`:'Chưa đặt giá bán'; }
   const beMax=Math.max(10,(R.be||0)*1.25,PR.qty*1.25);
-  return `<div class="page">${head}<div class="sl-form">
+  return `<div class="page wide">${head}<div class="sl-form pr-grid"><div class="pr-a">
     <div class="seg" style="margin:0 0 12px">${[['one','Một món'],['set','Set quà / combo']].map(([k,l])=>`<button class="${PR.mode===k?'on':''}" onclick="prSet('mode','${k}')">${l}</button>`).join('')}</div>
     ${set?`<div class="f"><label>Tên set</label><input class="in" maxlength="200" value="${esc(PR.setName)}" oninput="PR.setName=this.value"></div>
       ${S.products.map(p=>`<div class="sl-step"><span>${esc(p.name)}<small>vốn ${money(cost(p)+(p.pack||0))} · lẻ ${money(p.price)}</small></span>${stepper(`PR.setQty['${p.id}']`,PR.setQty[p.id]||0,0,20)}</div>`).join('')}
       <div class="sl-hint">Cộng thêm hộp quà ${money(PR.setBox)} và ${PR.setMins} phút gói mỗi set.</div>`
     :`<div class="chips sl-chips">${S.products.map(p=>`<button class="chip ${PR.pid===p.id?'on':''}" onclick="PR.pid='${p.id}';PR.mins=${p.minutes};render()">${esc(p.name)}</button>`).join('')}</div>`}
 
-    <div class="box fn-hero" style="margin:14px 0 0"><small>Giá gợi ý · ${esc(PR_CH.find(c=>c[0]===PR.ch)[1])}</small><b>${money(R.sug)}</b><div>${hero}</div></div>
+    </div><div class="pr-h"><div class="box fn-hero" style="margin:14px 0 0"><small>Giá gợi ý · ${esc(PR_CH.find(c=>c[0]===PR.ch)[1])}</small><b>${money(R.sug)}</b><div>${hero}</div></div></div>
 
-    <div class="sl-h">Vốn cho 1 ${unit}</div>
+    <div class="pr-c"><div class="sl-h">Vốn cho 1 ${unit}</div>
     <div class="sl-money" style="margin-top:0"><div><span>Nguyên liệu</span><b>${money(R.nl)}</b></div><div><span>Bao bì</span><b>${money(R.bb)}</b></div>
       <div><span>Công (${R.mins} phút)</span><b>${money(R.labor)}</b></div><div class="big"><span>Tổng vốn</span><b>${money(R.c)}</b></div>
       ${!set&&!prod(PR.pid)?.pack?`<div class="sl-hint">Chưa nhập bao bì cho món này. Sửa thành phẩm để thêm.</div>`:''}</div>
@@ -171,7 +174,7 @@ function pricingPage(){
       <b>${money(pr)}<small>nhận ${money(pr*(1-(PR.fees[k]||0)/100))}</small></b></div>`}).join('')}</div>
     <div class="sl-hint">Phí mặc định chỉ là số mẫu, chưa phải phí thật của sàn. Kiểm tra phí sàn hiện tại rồi sửa lại.</div>
 
-    <div class="sl-h">Dự báo 1 tháng</div>
+    </div><div class="pr-f"><div class="sl-h">Dự báo 1 tháng</div>
     ${prRange('qty',`Bán được (${unit}/tháng)`,0,300,1,v=>v)}
     ${prRange('ads','Quảng cáo / tháng',0,5000000,50000,v=>Math.round(v).toLocaleString('vi-VN')+'đ')}
     <div class="sl-money" style="margin-top:0"><div><span>Chi phí cố định phần ${unit} này</span><b>${money(R.fixed)}</b></div>
@@ -185,7 +188,7 @@ function pricingPage(){
 
     <button class="primary" ${set&&!R.ids.length?'disabled':''} onclick="applyPrice(this)">${ic.check(18)} ${set?`Tạo set này · ${money(R.sug)}`:R.cur===R.sug?`Đang dùng giá ${money(R.sug)}`:`Dùng giá ${money(R.sug)} cho món này`}</button>
     ${isOwner()?`<button class="ghost" onclick="savePricing(this)">Lưu giá công, lãi và phí kênh làm mặc định</button>`:''}
-  </div></div>`;
+  </div></div></div>`;
 }
 async function applyPrice(btn){btn.disabled=true;
   const R=pricingCalc();

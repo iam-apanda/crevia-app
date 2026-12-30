@@ -52,21 +52,21 @@ function trScanTab(){
   const now = new Date(), mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay()+6)%7));
   const days = [...Array(7)].map((_,i)=>{ const x = new Date(mon); x.setDate(mon.getDate()+i); return x; });
   const used = new Set(ideas.filter(x=>x.day && x.status!=='dropped').map(x=>x.day)), today = dayKey(now);
-  return `${s1?`<div class="box tr-season ${soon?'soon':''}"><small>DỊP SẮP TỚI</small><h4>${s1.emoji} ${esc(s1.name)} còn ${s1.days} ngày</h4>
+  return `<div class="tr-ov"><div>${s1?`<div class="box tr-season ${soon?'soon':''}"><small>DỊP SẮP TỚI</small><h4>${s1.emoji} ${esc(s1.name)} còn ${s1.days} ngày</h4>
     <div>${soon?'Khách mua quà thường xem nội dung từ 3–4 tuần trước. Nên quét ngay để kịp quay.':'Nên bắt đầu đăng khoảng 3–4 tuần trước ngày chính.'}</div>
     ${isOwner()?`<button class="${soon?'primary':'ghost'}" onclick="trOpenScan({mode:'season',season:'${s1.id}'})">${ic.search(18)} Quét cho dịp ${esc(s1.name)}</button>`:''}</div>`:''}
   <div class="section-h"><h3>Tuần này đăng gì</h3><small style="color:var(--muted)">${days[0].toLocaleDateString('vi-VN',{day:'numeric',month:'numeric'})} – ${days[6].toLocaleDateString('vi-VN',{day:'numeric',month:'numeric'})}</small></div>
   <button class="tr-week" onclick="TR.tab='cal';TR.wk=0;render()" aria-label="Mở lịch đăng">${days.map(x=>{ const k=dayKey(x);
     return `<span class="${k===today?'today':''}"><small>${['CN','T2','T3','T4','T5','T6','T7'][x.getDay()]}</small><b>${x.getDate()}</b><i class="${used.has(k)?'on':''}"></i></span>`; }).join('')}</button>
   <div class="tr-counts">${[['idea','Đã chọn'],['filmed','Đã quay'],['posted','Đã đăng']].map(([k,l])=>`<button onclick="TR.tab='ideas';render()"><b>${cnt(k)}</b><small>${l}</small></button>`).join('')}</div>
-  ${warn}
+  </div><div>${warn}
   <div class="section-h"><h3>Lượt quét</h3>${isOwner()?`<a class="sl-edit" onclick="trOpenScan()">+ Quét mới</a>`:''}</div>
   ${isOwner()?'':'<div class="note" style="margin:0 16px 8px">Chỉ chủ xưởng chạy được lượt quét (vì tốn phí). Bạn vẫn xem được kết quả và ý tưởng.</div>'}
   ${d.searches.length?d.searches.map(x=>{ const run=!['done','failed'].includes(x.status);
     return `<button class="tr-row" onclick="trOpen('${x.id}')">
     <div style="flex:1;min-width:0"><b>${esc(x.title)}</b><small>${x.platforms.map(p=>TR_PF[p]).join(' + ')} · ${ago(x.created)} · ${usd(x.usd||x.est_usd)}${run?' · có thể đóng app, lúc mở lại sẽ chạy tiếp':''}</small></div>
     <span class="tr-st st-${x.status}">${TR_STEP[x.status]}</span></button>`; }).join('')
-  :`<div class="empty">Chưa có lượt quét nào.<br>${isOwner()?`<button class="primary" style="margin-top:12px" onclick="trOpenScan()">${ic.search(18)} Quét xu hướng đầu tiên</button>`:'Chủ xưởng sẽ chạy lượt quét đầu tiên.'}</div>`}`;
+  :`<div class="empty">Chưa có lượt quét nào.<br>${isOwner()?`<button class="primary" style="margin-top:12px" onclick="trOpenScan()">${ic.search(18)} Quét xu hướng đầu tiên</button>`:'Chủ xưởng sẽ chạy lượt quét đầu tiên.'}</div>`}</div></div>`;
 }
 
 /* ---------- bảng tạo lượt quét: chọn → xem từ khóa + chi phí → chạy ---------- */
@@ -169,13 +169,13 @@ function trPage(){
     </div></div>`;
   }
   const tabs=[['find','Phát hiện'],['ideas',`Ý tưởng · ${s.ideas.length}`],['posts','Bài mẫu'],['shops','Shop']];
-  return `<div class="page">${top}
+  return `<div class="page wide">${top}
   <div class="box"><h4>Tóm tắt <small>${s.posts} bài · view trung vị ${kfmt(s.median_views)} · ${usd(s.usd)}</small></h4><div style="font-size:14px">${esc(s.summary)}</div></div>
   <div class="tabs">${tabs.map(([k,l])=>`<button class="tab ${TR.rtab===k?'on':''}" onclick="TR.rtab='${k}';render()">${l}</button>`).join('')}</div>
-  ${TR.rtab==='find'?(s.findings.map(f=>`<div class="box tr-find"><h4><span class="pill">${TR_KIND[f.kind]||f.kind}</span> ${esc(f.title)}</h4>
+  ${TR.rtab==='find'?(`<div class="tr-cards">${s.findings.map(f=>`<div class="box tr-find"><h4><span class="pill">${TR_KIND[f.kind]||f.kind}</span> ${esc(f.title)}</h4>
     <div style="font-size:13.5px;color:var(--sub)">${esc(f.detail)}</div>
-    <div class="tr-meta"><span class="tr-str s-${f.strength}">${TR_STRENGTH[f.strength]||''}</span>${f.evidence.map((u,i)=>extLink(u,'Ví dụ '+(i+1))).join('')}</div></div>`).join('')||'<div class="empty">Không có phát hiện nào.</div>')
-  :TR.rtab==='ideas'?`<div class="sl-hint" style="padding:8px 16px 0">Gợi ý hướng làm. Bạn chọn ý tưởng hợp với shop rồi tự viết kịch bản chi tiết.</div>${s.ideas.map(trIdeaCard).join('')}`
+    <div class="tr-meta"><span class="tr-str s-${f.strength}">${TR_STRENGTH[f.strength]||''}</span>${f.evidence.map((u,i)=>extLink(u,'Ví dụ '+(i+1))).join('')}</div></div>`).join('')}</div>`||'<div class="empty">Không có phát hiện nào.</div>')
+  :TR.rtab==='ideas'?`<div class="sl-hint" style="padding:8px 16px 0">Gợi ý hướng làm. Bạn chọn ý tưởng hợp với shop rồi tự viết kịch bản chi tiết.</div><div class="tr-cards">${s.ideas.map(trIdeaCard).join('')}</div>`
   :TR.rtab==='posts'?trPostsTab(s)
   :(s.shops.length?`<div class="sl-hint" style="padding:8px 16px">Chấm theo độ liên quan, bài nổi bật so với chính shop, lượt lưu và chia sẻ.</div>${s.shops.slice(0,10).map(trShopRow).join('')}`:'<div class="empty">Không có shop nào đủ dữ liệu.</div>')}
   <div style="height:110px"></div></div>`;
@@ -186,10 +186,10 @@ function trPostsTab(s){
   const list=[...s.top].sort((a,b)=>key(b)-key(a));
   const stat=(v,l)=>`<span><b>${kfmt(v)}</b>${l}</span>`;
   return `<div class="chips">${[['saves','Nhiều lưu'],['shares','Nhiều chia sẻ'],['x','Nổi bật so với shop']].map(([k,l])=>`<button class="chip ${TR.sort===k?'on':''}" onclick="TR.sort='${k}';render()">${l}</button>`).join('')}</div>
-  ${list.map(p=>`<div class="tr-post"><div class="tr-ph"><span class="pill">${TR_PF[p.platform]||''}</span><b>@${esc(p.author)}</b>${p.posted?`<small>${ago(p.posted)}</small>`:''}</div>
+  <div class="tr-posts">${list.map(p=>`<div class="tr-post"><div class="tr-ph"><span class="pill">${TR_PF[p.platform]||''}</span><b>@${esc(p.author)}</b>${p.posted?`<small>${ago(p.posted)}</small>`:''}</div>
     <div class="tr-cap">${esc(p.text)||'<i>Không có chú thích</i>'}</div>
     <div class="tr-stats">${stat(p.views,'xem')}${stat(p.likes,'thích')}${stat(p.saves,'lưu')}${stat(p.shares,'chia sẻ')}</div>
-    <div class="tr-meta">${p.x!=null&&p.x>=1.5?`<span class="tr-x">Gấp ${String(p.x).replace('.',',')} lần mức xem thường của shop</span>`:''}${extLink(p.url,'Mở bài gốc')}</div></div>`).join('')||'<div class="empty">Không có bài nào.</div>'}
+    <div class="tr-meta">${p.x!=null&&p.x>=1.5?`<span class="tr-x">Gấp ${String(p.x).replace('.',',')} lần mức xem thường của shop</span>`:''}${extLink(p.url,'Mở bài gốc')}</div></div>`).join('')}</div>${list.length?'':'<div class="empty">Không có bài nào.</div>'}
   <div class="sl-hint" style="padding:8px 16px">Chỉ lưu nội dung công khai và số liệu của bài. Không lưu tên người bình luận.</div>`;
 }
 function trIdeaCard(d){
@@ -320,9 +320,9 @@ function trCalTab(){
     <b>${days[0].toLocaleDateString('vi-VN',{day:'numeric',month:'numeric'})} – ${days[6].toLocaleDateString('vi-VN',{day:'numeric',month:'numeric'})}${TR.wk===0?' · tuần này':''}</b>
     <button class="round-btn" onclick="TR.wk++;render()" aria-label="Tuần sau" style="transform:scaleX(-1)">${ic.back(18)}</button></div>
   ${season.length?`<div style="padding:0 16px" class="chip-line">${season.map(s=>`<span class="pill">${s.emoji} ${esc(s.name)} · ${s.days} ngày nữa</span>`).join('')}</div>`:''}
-  ${days.map(d=>{ const k = dayKey(d), xs = list.filter(x=>x.day===k);
+  <div class="tr-days">${days.map(d=>{ const k = dayKey(d), xs = list.filter(x=>x.day===k);
     return `<div class="tr-day ${k===today?'today':''}"><div class="tr-dl">${d.toLocaleDateString('vi-VN',{weekday:'short'})}<b>${d.getDate()}</b></div>
-      <div style="flex:1;min-width:0">${xs.map(x=>`<button class="tr-ev st-${x.status}" onclick="trOpenIdea('${x.id}')"><b>${esc(x.title)}</b><small>${TR_PF[x.platform]||''} · ${TR_STATUS[x.status]}</small></button>`).join('')||'<span class="tr-free">trống</span>'}</div></div>`; }).join('')}
+      <div style="flex:1;min-width:0">${xs.map(x=>`<button class="tr-ev st-${x.status}" onclick="trOpenIdea('${x.id}')"><b>${esc(x.title)}</b><small>${TR_PF[x.platform]||''} · ${TR_STATUS[x.status]}</small></button>`).join('')||'<span class="tr-free">trống</span>'}</div></div>`; }).join('')}</div>
   <div class="box"><h4>Tự xếp lịch <small>${unplanned} ý tưởng chưa có ngày</small></h4>
     <div style="font-size:13px;color:var(--sub);margin-bottom:8px">Rải các ý tưởng đã chọn vào những ngày còn trống, bắt đầu từ ngày mai.</div>
     <div class="seg">${[2,3,4,5].map(n=>`<button type="button" ${unplanned?`onclick="trAuto(${n})"`:'disabled'}>${n} bài/tuần</button>`).join('')}</div></div>`;
