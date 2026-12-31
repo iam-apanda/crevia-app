@@ -29,6 +29,16 @@ function salesTabs(){
   return `<div class="seg" role="tablist">${[['orders','Đơn hàng'],['pl','Lãi lỗ']].map(([k,l])=>`<button role="tab" aria-selected="${t===k}" class="${t===k?'on':''}" onclick="SL.tab='${k}';${k==='pl'?'FN.data=null;':''}render();$('#sc').scrollTop=0">${l}</button>`).join('')}</div>`;
 }
 
+// Danh sách trong Lãi lỗ, lọc theo ô tìm kiếm
+function fixedRows(){
+  const q=qOf('fix'), fs=FN.data.fixed.filter(f=>hit(q,f.name,f.amount,'ngày '+f.day));
+  return fs.length?`<div class="fn-list">${fs.map(f=>`<button onclick="openFixedForm('${f.id}')"><span>${esc(f.name)}<small>ngày ${f.day} hằng tháng</small></span><b>${money(f.amount)}</b></button>`).join('')}</div>`:noHit(q);
+}
+function expenseRows(){
+  const q=qOf('exp'), es=FN.data.expenses.filter(e=>hit(q,e.note,e.category,dateVi(e.ts),e.amount,e.auto?'app tự ghi':''));
+  const sum=es.reduce((t,e)=>t+e.amount,0);
+  return es.length?`${q?`<div class="sl-hint" style="padding:0 16px 4px">${es.length} khoản · ${money(sum)}</div>`:''}<div class="fn-list">${es.map(e=>`<button onclick="delExpense('${e.id}',${e.auto})"><span>${esc(e.note||e.category)}<small>${esc(e.category)} · ${dateVi(e.ts)}${e.auto?' · app tự ghi':''}</small></span><b>${money(e.amount)}</b></button>`).join('')}</div>`:noHit(q);
+}
 function vPL(){
   const d=FN.data;
   if(!d||d.period!==FN.period){ if(!FN.err) fnLoad(); return `<div class="empty">${FN.err?esc(FN.err):'Đang tính lãi lỗ…'}</div>`; }
@@ -59,7 +69,7 @@ function vPL(){
   <div class="fn-revtop"><div><small>Tổng doanh thu ${esc(d.label.toLowerCase())}</small><b>${money(s.rev)}</b></div>
     <span>${s.orders} đơn${s.orders?` · TB ${moneyShort(Math.round(s.rev/s.orders))}/đơn`:''}${d.prev.rev?`<br>${esc(d.prevLabel)} ${moneyShort(d.prev.rev)} (${pctTxt(s.rev,d.prev.rev)})`:''}</span></div>
   <div class="sl-h" style="margin:22px 16px 6px">Chi phí cố định <span class="muted" style="font-weight:500;font-size:13px">${money(d.fixedMonthly)}/tháng</span><a class="sl-edit" onclick="openCsvImport('fixed')">Nhập CSV</a><a class="sl-edit" style="margin-left:12px" onclick="openFixedForm()">+ Thêm</a></div>
-  ${d.fixed.length?`<div class="fn-list">${d.fixed.map(f=>`<button onclick="openFixedForm('${f.id}')"><span>${esc(f.name)}<small>ngày ${f.day} hằng tháng</small></span><b>${money(f.amount)}</b></button>`).join('')}</div>
+  ${d.fixed.length?`${searchBar('fix','Tìm khoản chi phí cố định…','fixList','fixedRows')}<div id="fixList">${fixedRows()}</div>
     <div class="sl-hint" style="padding:0 16px">Kỳ này tính ${money(s.fixed)} (${d.period==='w'?'7/30 tháng':d.period==='q'?'3 tháng':d.period==='y'?`${d.months} tháng tính đến tháng này`:'1 tháng'}).</div>`
     :`<div class="sl-hint" style="padding:0 16px">Tiền chỗ làm, điện nước, phần mềm… trả hằng tháng. Thêm vào để lãi sát thực tế hơn.</div>`}
 
@@ -67,7 +77,7 @@ function vPL(){
   <div class="fn-list">${d.channels.map(c=>`<div><span>${esc(c.name)}<small>${c.orders} đơn · ${s.rev?Math.round(c.rev/s.rev*100):0}%</small></span><b>${money(c.rev)}</b></div>`).join('')}</div>`:''}
 
   <div class="sl-h" style="margin:22px 16px 6px">Khoản chi ${esc(d.label.toLowerCase())}<a class="sl-edit" onclick="openCsvImport('expenses')">Nhập CSV</a><a class="sl-edit" style="margin-left:12px" onclick="openExpenseForm()">+ Thêm</a></div>
-  ${d.expenses.length?`<div class="fn-list">${d.expenses.map(e=>`<button onclick="delExpense('${e.id}',${e.auto})"><span>${esc(e.note||e.category)}<small>${esc(e.category)} · ${dateVi(e.ts)}${e.auto?' · app tự ghi':''}</small></span><b>${money(e.amount)}</b></button>`).join('')}</div>`
+  ${d.expenses.length?`${searchBar('exp','Tìm ghi chú, loại, ngày, số tiền…','expList','expenseRows')}<div id="expList">${expenseRows()}</div>`
     :`<div class="sl-hint" style="padding:0 16px">Chưa có khoản chi nào trong kỳ.</div>`}
 
   <div style="padding:18px 16px 30px">

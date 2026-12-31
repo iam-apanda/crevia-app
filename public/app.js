@@ -108,6 +108,15 @@ const hasSwap = v => Object.keys(v?.swap||{}).length>0;
 function canMake(p){ if(!p.recipe.length) return 0; const left={}; S.materials.forEach(m=>left[m.id]=m.stock);
   return recipesOf(p).reduce((t,rec)=>{const n=Math.max(0,Math.min(...rec.map(r=>r.q>0?Math.floor((left[r.m]||0)/r.q+1e-9):0))); rec.forEach(r=>left[r.m]-=r.q*n); return t+n},0);}
 function cost(p){return p.cost!=null?p.cost:p.recipe.reduce((s,r)=>{const m=mat(r.m);return s+(m?m.price*r.q:0)},0)} // máy chủ tính sẵn
+/* Tìm kiếm: không phân biệt hoa thường, gõ không dấu vẫn ra ("vai lua" → "Vải lụa"); nhiều từ thì phải khớp đủ các từ */
+const fold = s => String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase();
+function hit(q,...fields){ const ws=fold(q).trim().split(/\s+/).filter(Boolean); if(!ws.length) return true; const t=fold(fields.flat(9).join(' ')); return ws.every(w=>t.includes(w)) }
+const qOf = k => (U.qs||{})[k]||'';
+// Ô tìm kiếm: gõ đến đâu lọc đến đó, chỉ vẽ lại khung danh sách (id box) để bàn phím không bị đóng
+function searchBar(k,ph,box,rows){
+  return `<div class="search">${ic.search(18)}<input type="search" enterkeyhint="search" placeholder="${ph}" aria-label="${ph}" value="${esc(qOf(k))}" oninput="(U.qs=U.qs||{})['${k}']=this.value;$('#${box}').innerHTML=${rows}()"></div>`;
+}
+const noHit = q => `<div class="empty">Không tìm thấy "${esc(q)}".</div>`;
 function low(m){return m.kind!=='equip' && m.min>0 && m.stock<=m.min} // thiết bị không báo sắp hết
 function img(src, emoji, cls=''){return src?`<img src="${esc(src)}" alt="" loading="lazy">`:`<div class="ph ${cls}"><span>${emoji||'✿'}</span></div>`}
 // Ảnh đại diện shop ở màn đăng nhập: giống hệt trang chủ (ảnh đã tải lên, hoặc chữ cái đầu của tên shop)
@@ -290,7 +299,9 @@ function vHome(){
   <div class="tabs">
     ${[['feed','Hoạt động'],...(can('mat')?[['receipts','Hóa đơn'],['stores','Nơi mua']]:[])].map(([k,l])=>`<button class="tab ${U.homeTab===k?'on':''}" onclick="U.homeTab='${k}';render()">${l}</button>`).join('')}
   </div>
-  <div class="dlist">${U.homeTab==='feed'?feed():U.homeTab==='receipts'?receiptList():storeList()}</div>`; // dlist: 2 cột trên màn rộng
+  ${U.homeTab==='receipts'&&S.receipts.length?searchBar('rc','Tìm nơi mua, nguyên liệu, ghi chú, ngày…','homeList','receiptList')
+    :U.homeTab==='stores'&&S.stores.length?searchBar('st','Tìm tên, địa chỉ, nguyên liệu…','homeList','storeList'):''}
+  <div class="dlist" id="homeList">${U.homeTab==='feed'?feed():U.homeTab==='receipts'?receiptList():storeList()}</div>`; // dlist: 2 cột trên màn rộng
 }
 
 function feed(){
@@ -338,14 +349,18 @@ function dueCard(){
 function like(id){const l=S.logs.find(x=>x.id===id);l.liked=!l.liked;render();api('POST',`/api/logs/${id}/like`).catch(e=>toast(e.message))}
 
 function receiptList(){
-  return `<button class="item" onclick="openReceiptForm()"><div class="store-ic" style="border-radius:14px">${ic.camera(22)}</div><div class="mid"><div class="nm" style="color:var(--ink)">Chụp / tải hóa đơn mới</div><div class="sub">Lưu ảnh, nơi mua và tự cộng vào kho</div></div></button>`+
-  S.receipts.map(r=>{const st=store(r.store);return `<button class="item" onclick="openReceipt('${r.id}')">
+  const q=qOf('rc'), rs=S.receipts.filter(r=>hit(q,store(r.store)?.name,r.note,new Date(r.date).toLocaleDateString('vi-VN'),r.total,r.items.map(i=>mat(i.m)?.name)));
+  if(q&&!rs.length) return noHit(q);
+  return (q?'':`<button class="item" onclick="openReceiptForm()"><div class="store-ic" style="border-radius:14px">${ic.camera(22)}</div><div class="mid"><div class="nm" style="color:var(--ink)">Chụp / tải hóa đơn mới</div><div class="sub">Lưu ảnh, nơi mua và tự cộng vào kho</div></div></button>`)+
+  rs.map(r=>{const st=store(r.store);return `<button class="item" onclick="openReceipt('${r.id}')">
     <div class="thumb">${r.photo?`<img src="${esc(r.photo)}" loading="lazy">`:`<div class="ph sm"><span>🧾</span></div>`}</div>
     <div class="mid"><div class="nm">${esc(st?.name||'Không rõ nơi mua')}</div><div class="sub">${new Date(r.date).toLocaleDateString('vi-VN')} · ${r.items.length} mặt hàng</div></div>
     <div class="qty"><b>${money(r.total)}</b></div></button>`}).join('')+`<div class="imp-row">${impLink('receipts','Nhập nhiều hóa đơn từ file CSV')}</div>`;
 }
 function storeList(){
-  return S.stores.map(s=>{const n=S.materials.filter(m=>m.store===s.id).length, spent=S.receipts.filter(r=>r.store===s.id).reduce((a,r)=>a+r.total,0);
+  const q=qOf('st'), ss=S.stores.filter(s=>hit(q,s.name,s.address,s.type,S.materials.filter(m=>m.store===s.id).map(m=>m.name)));
+  if(q&&!ss.length) return noHit(q);
+  return ss.map(s=>{const n=S.materials.filter(m=>m.store===s.id).length, spent=S.receipts.filter(r=>r.store===s.id).reduce((a,r)=>a+r.total,0);
     return `<button class="item" onclick="openStore('${s.id}')"><div class="store-ic">${ic.store(22)}</div>
     <div class="mid"><div class="nm">${esc(s.name)} <span class="pill" style="font-size:10.5px;padding:1px 7px">${esc(s.type)}</span></div><div class="sub">${ic.pin(13)} ${esc(s.address||'Chưa có địa chỉ')}</div></div>
     <div class="qty"><b style="font-size:14px">${money(spent)}</b><div>${n} nguyên liệu</div></div></button>`}).join('')+
@@ -360,7 +375,7 @@ function storeList(){
 const stockView = () => { try{ return localStorage.getItem('stockView')==='grid'?'grid':'list' }catch(e){ return 'list' } };
 function setStockView(v){ try{ localStorage.setItem('stockView',v) }catch(e){} render() }
 function stockFiltered(){
-  let list=S.materials.filter(m=>kindOf(m)===(U.mk||'main')&&(!U.q||m.name.toLowerCase().includes(U.q.toLowerCase())));
+  let list=S.materials.filter(m=>kindOf(m)===(U.mk||'main')&&hit(U.q,m.name,m.unit,store(m.store)?.name,grp(m.group)?.name));
   if(U.filter==='low') list=list.filter(low);
   if(U.store) list=list.filter(m=>m.store===U.store);
   return list;
