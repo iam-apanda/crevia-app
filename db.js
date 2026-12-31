@@ -12,7 +12,7 @@ const bad = msg => new HttpError(400, msg);
 const notFound = what => new HttpError(404, `Không tìm thấy ${what}`);
 
 // Thời gian lưu dạng mili-giây trong cột double precision (vừa khít, không bị đổi thành chuỗi như bigint).
-const TABLES = ['settings', 'stores', 'materials', 'products', 'recipe_items', 'receipts', 'receipt_items', 'users', 'sessions', 'logs', 'log_likes', 'login_fails', ...SALES_TABLES, ...FINANCE_TABLES];
+const TABLES = ['settings', 'stores', 'mat_groups', 'materials', 'product_groups', 'products', 'recipe_items', 'receipts', 'receipt_items', 'users', 'sessions', 'logs', 'log_likes', 'login_fails', ...SALES_TABLES, ...FINANCE_TABLES];
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (key text PRIMARY KEY, value text NOT NULL);
 CREATE TABLE IF NOT EXISTS stores (
@@ -38,6 +38,16 @@ CREATE TABLE IF NOT EXISTS receipts (
 CREATE TABLE IF NOT EXISTS receipt_items (
   id serial PRIMARY KEY, receipt_id text NOT NULL REFERENCES receipts(id) ON DELETE CASCADE,
   material_id text REFERENCES materials(id) ON DELETE SET NULL, qty double precision NOT NULL, price double precision NOT NULL);
+-- Nhóm kho: main = nguyên liệu chính (số chính xác trong công thức), acc = phụ liệu, equip = thiết bị.
+-- mat_groups: nhóm con của phụ liệu (rate = % trên tiền nguyên liệu chính) và thiết bị (rate = đ khấu hao mỗi sản phẩm)
+CREATE TABLE IF NOT EXISTS mat_groups (
+  id text PRIMARY KEY, kind text NOT NULL, name text NOT NULL, rate double precision NOT NULL DEFAULT 0, created double precision NOT NULL);
+ALTER TABLE materials ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'main';
+ALTER TABLE materials ADD COLUMN IF NOT EXISTS group_id text REFERENCES mat_groups(id) ON DELETE SET NULL;
+-- Thành phẩm dùng nhóm phụ liệu / thiết bị nào (tick trong form thành phẩm)
+CREATE TABLE IF NOT EXISTS product_groups (
+  product_id text NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  group_id text NOT NULL REFERENCES mat_groups(id) ON DELETE CASCADE, PRIMARY KEY (product_id, group_id));
 -- Định lượng của 1 đơn vị mua (để theo dõi): VD 1 mét vải khổ 1,5 m; 1 hộp đất sét 200 gr
 ALTER TABLE materials ADD COLUMN IF NOT EXISTS spec_qty double precision NOT NULL DEFAULT 0;
 ALTER TABLE materials ADD COLUMN IF NOT EXISTS spec_unit text NOT NULL DEFAULT '';
@@ -149,7 +159,7 @@ function openStore(sql, images) {
 
     /* ---------- trạng thái đầy đủ cho giao diện ---------- */
     async function state() {
-      const [profile, plan, stores, mats, prods, recipes, receipts, ritems, logs, sold, pricing, fixedMonthly] = await Promise.all([
+      const [profile, plan, stores, mats, prods, recipes, receipts, ritems, logs, sold, pricing, fixedMonthly, groups, pgroups, ovs] = await Promise.all([
         getSetting(sql, 'profile', {}), getSetting(sql, 'plan', null),
         sql.query('SELECT id,name,address,type FROM stores ORDER BY created'),
         sql.query('SELECT * FROM materials ORDER BY created'),
@@ -162,17 +172,25 @@ function openStore(sql, images) {
                      EXISTS(SELECT 1 FROM log_likes k WHERE k.log_id=l.id AND k.user_id=?)::int AS mine
                    FROM logs l ORDER BY ts DESC LIMIT 300`, [actor]),
         sales.salesState(), finance.pricing(), finance.fixedMonthly(),
+        sql.query('SELECT id,kind,name,rate FROM mat_groups ORDER BY created'), sql.query('SELECT * FROM product_groups'), sales.overheadMap(sql),
       ]);
       return {
         profile: { ...DEFAULT_PROFILE, ...profile }, plan,
         stores: stores.map(o => ({ ...o })),
         materials: mats.map(m => ({ id: m.id, name: m.name, emoji: m.emoji, unit: m.unit, stock: m.stock, min: m.min, price: m.price, store: m.store_id, photo: m.photo,
-          specQty: m.spec_qty || 0, specUnit: m.spec_unit || '' })),
+          specQty: m.spec_qty || 0, specUnit: m.spec_unit || '', kind: m.kind || 'main', group: m.group_id || null })),
+        matGroups: groups.map(g => ({ ...g })),
         products: prods.map(p => ({ id: p.id, name: p.name, emoji: p.emoji, minutes: p.minutes, price: p.price, photo: p.photo,
           category: p.category, style: p.style, keywords: p.keywords, descr: p.descr, sellText: p.sell_text, pack: p.pack, stopped: p.stopped || 0,
           recipe: recipes.filter(r => r.product_id === p.id).map(r => ({ m: r.material_id, q: r.qty })),
           // giá vốn nguyên liệu tính sẵn: thành viên không xem kho nguyên liệu vẫn định giá được (nếu được xem doanh thu)
-          cost: Math.round(recipes.filter(r => r.product_id === p.id).reduce((t, r) => t + r.qty * (mats.find(m => m.id === r.material_id)?.price || 0), 0)) })),
+          groups: pgroups.filter(g => g.product_id === p.id).map(g => g.group_id),
+          ...(() => { // giá vốn = nguyên liệu + phụ liệu (%) + khấu hao thiết bị; costParts để hiện chi tiết
+            const pt = recipes.filter(r => r.product_id === p.id).reduce((t, r) => { const m = mats.find(x => x.id === r.material_id);
+              t[!m || m.kind === 'main' ? 'main' : 'other'] += r.qty * (m?.price || 0); return t; }, { main: 0, other: 0 });
+            const c = sales.costParts(pt.main, pt.other, ovs[p.id]);
+            return { cost: Math.round(c.total), costParts: { main: Math.round(c.main), other: Math.round(c.other), acc: Math.round(c.acc), equip: Math.round(c.equip) } };
+          })() })),
         receipts: receipts.map(r => ({ id: r.id, store: r.store_id, date: r.date, photo: r.photo, photos: receiptPhotos(r), total: r.total, discount: r.discount || 0, note: r.note, editedBy: r.edited_by || null, editedAt: r.edited_at || null,
           items: ritems.filter(i => i.receipt_id === r.id).map(i => ({ m: i.material_id, q: i.qty, p: i.price, net: i.net ?? i.price })) })),
         logs: logs.map(l => ({ id: l.id, type: l.type, ts: l.ts, ref: l.ref, n: l.n, user: l.user_id, likes: l.likes + l.lk - l.mine, liked: !!l.mine })),
@@ -205,6 +223,50 @@ function openStore(sql, images) {
       stock: numv(b.stock, 'số lượng'), min: numv(b.min, 'mức tối thiểu'), price: numv(b.price, 'giá'),
       emoji: str(b.emoji, 'biểu tượng', { max: 8 }) || '✿',
       ...specOf(b),
+      kind: KINDS.includes(b.kind) ? b.kind : 'main',
+    });
+    const KINDS = ['main', 'acc', 'equip'];
+    const kindOf = v => { const k = String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().trim();
+      return !k ? null : /phu/.test(k) ? 'acc' : /thiet|may moc|dung cu|khuon/.test(k) ? 'equip' : KINDS.includes(k) ? k : 'main'; };
+    // Nhóm con của phụ liệu / thiết bị: id có sẵn | '__new' (kèm newGroup {name, rate}) | rỗng. Nguyên liệu chính không có nhóm.
+    async function resolveGroup(db, kind, b) {
+      if (kind === 'main' || !b.group) return null;
+      if (b.group === '__new') return createGroup(db, { ...(b.newGroup || {}), kind });
+      const g = await one(db, 'SELECT kind FROM mat_groups WHERE id=?', [String(b.group)]);
+      if (!g) throw bad('Nhóm không tồn tại');
+      if (g.kind !== kind) throw bad('Nhóm không thuộc loại đã chọn');
+      return String(b.group);
+    }
+    const groupFields = (b, kind) => {
+      const rate = numv(b.rate, kind === 'acc' ? '% phụ liệu' : 'khấu hao');
+      if (kind === 'acc' && rate > 100) throw bad('% phụ liệu tối đa 100');
+      return { name: str(b.name, 'tên nhóm', { required: true, max: 60 }), rate };
+    };
+    async function createGroup(db, b) {
+      const kind = b.kind === 'equip' ? 'equip' : b.kind === 'acc' ? 'acc' : null; if (!kind) throw bad('Loại nhóm không hợp lệ');
+      const f = groupFields(b, kind);
+      const ex = await one(db, 'SELECT id FROM mat_groups WHERE kind=? AND lower(name)=lower(?)', [kind, f.name]);
+      if (ex) return ex.id;
+      const id = uid('g');
+      await db.query('INSERT INTO mat_groups(id,kind,name,rate,created) VALUES(?,?,?,?,?)', [id, kind, f.name, f.rate, Date.now()]);
+      return id;
+    }
+    const updateGroup = (id, b) => write(async db => {
+      const g = await one(db, 'SELECT kind FROM mat_groups WHERE id=?', [id]); if (!g) throw notFound('nhóm');
+      const f = groupFields(b, g.kind);
+      if (await one(db, 'SELECT 1 FROM mat_groups WHERE kind=? AND lower(name)=lower(?) AND id<>?', [g.kind, f.name, id])) throw bad('Đã có nhóm tên này');
+      await db.query('UPDATE mat_groups SET name=?, rate=? WHERE id=?', [f.name, f.rate, id]);
+    });
+    const deleteGroup = id => write(async db => {
+      if (!(await db.query('DELETE FROM mat_groups WHERE id=? RETURNING id', [id])).length) throw notFound('nhóm');
+    });
+    // Chuyển nhiều nguyên liệu sang loại / nhóm khác
+    const moveMaterials = b => write(async db => {
+      const ids = (Array.isArray(b.ids) ? b.ids : []).map(String); if (!ids.length) throw bad('Chưa chọn nguyên liệu nào');
+      if (ids.length > 1000) throw bad('Tối đa 1000 nguyên liệu mỗi lần');
+      const kind = KINDS.includes(b.kind) ? b.kind : 'main', group = await resolveGroup(db, kind, b);
+      let n = 0; for (const id of ids) n += (await db.query('UPDATE materials SET kind=?, group_id=? WHERE id=? RETURNING id', [kind, group, id])).length;
+      return { moved: n, group };
     });
     // Định lượng: số + đơn vị, nhập cả hai hoặc bỏ trống cả hai
     function specOf(b) {
@@ -213,17 +275,18 @@ function openStore(sql, images) {
       return q > 0 ? { specQty: q, specUnit: u } : { specQty: 0, specUnit: '' };
     }
     const createMaterial = b => write(async (db, junk) => {
-      const f = materialFields(b), id = uid('m'), store = await resolveStore(db, b);
-      await db.query('INSERT INTO materials(id,name,emoji,unit,stock,min,price,store_id,photo,created,spec_qty,spec_unit) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
-        [id, f.name, f.emoji, f.unit, f.stock, f.min, f.price, store, await storeImage(b.photo, null, junk), Date.now(), f.specQty, f.specUnit]);
+      const f = materialFields(b), id = uid('m'), store = await resolveStore(db, b), group = await resolveGroup(db, f.kind, b);
+      await db.query('INSERT INTO materials(id,name,emoji,unit,stock,min,price,store_id,photo,created,spec_qty,spec_unit,kind,group_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [id, f.name, f.emoji, f.unit, f.stock, f.min, f.price, store, await storeImage(b.photo, null, junk), Date.now(), f.specQty, f.specUnit, f.kind, group]);
       await addLog(db, 'material', id, f.stock);
       return { id };
     });
     const updateMaterial = (id, b) => write(async (db, junk) => {
       const old = await one(db, 'SELECT * FROM materials WHERE id=?', [id]); if (!old) throw notFound('nguyên liệu');
-      const f = materialFields({ emoji: old.emoji, specQty: old.spec_qty, specUnit: old.spec_unit, ...b }), store = await resolveStore(db, b);
-      await db.query('UPDATE materials SET name=?,emoji=?,unit=?,stock=?,min=?,price=?,store_id=?,photo=?,spec_qty=?,spec_unit=? WHERE id=?',
-        [f.name, f.emoji, f.unit, f.stock, f.min, f.price, store, await storeImage(b.photo, old.photo, junk), f.specQty, f.specUnit, id]);
+      const f = materialFields({ emoji: old.emoji, specQty: old.spec_qty, specUnit: old.spec_unit, kind: old.kind, ...b }), store = await resolveStore(db, b);
+      const group = b.kind === undefined && b.group === undefined ? (f.kind === 'main' ? null : old.group_id) : await resolveGroup(db, f.kind, b);
+      await db.query('UPDATE materials SET name=?,emoji=?,unit=?,stock=?,min=?,price=?,store_id=?,photo=?,spec_qty=?,spec_unit=?,kind=?,group_id=? WHERE id=?',
+        [f.name, f.emoji, f.unit, f.stock, f.min, f.price, store, await storeImage(b.photo, old.photo, junk), f.specQty, f.specUnit, f.kind, group, id]);
       return { id };
     });
     const deleteMaterial = id => write(async (db, junk) => {
@@ -249,13 +312,17 @@ function openStore(sql, images) {
           const s = await one(db, 'SELECT id FROM stores WHERE lower(name)=lower(?)', [sname]);
           storeId = s ? s.id : await createStore(db, { name: sname, address: r.addr });
         }
+        // nhóm: "Nguyên liệu chính" / "Phụ liệu" / "Thiết bị" (bỏ trống = giữ nguyên, mới thì là nguyên liệu chính); nhóm con tạo mới nếu chưa có
+        const kind = kindOf(r.kind), gname = str(r.group, 'nhóm con', { max: 60 });
+        const group = kind && kind !== 'main' && gname ? await createGroup(db, { kind, name: gname, rate: 0 }) : null;
         const ex = await one(db, 'SELECT * FROM materials WHERE lower(name)=lower(?)', [name]);
         if (ex) {
-          await db.query('UPDATE materials SET stock=?, price=?, store_id=COALESCE(?,store_id) WHERE id=?', [round(ex.stock + stock), price || ex.price, storeId, ex.id]);
+          await db.query('UPDATE materials SET stock=?, price=?, store_id=COALESCE(?,store_id), kind=?, group_id=? WHERE id=?',
+            [round(ex.stock + stock), price || ex.price, storeId, kind || ex.kind, kind ? group : ex.group_id, ex.id]);
           merged++;
         } else {
-          await db.query('INSERT INTO materials(id,name,unit,stock,min,price,store_id,created) VALUES(?,?,?,?,?,?,?,?)',
-            [uid('m'), name, str(r.unit, 'đơn vị', { max: 20 }) || 'cái', stock, min, price, storeId, Date.now()]);
+          await db.query('INSERT INTO materials(id,name,unit,stock,min,price,store_id,created,kind,group_id) VALUES(?,?,?,?,?,?,?,?,?,?)',
+            [uid('m'), name, str(r.unit, 'đơn vị', { max: 20 }) || 'cái', stock, min, price, storeId, Date.now(), kind || 'main', group]);
           added++;
         }
       }
@@ -273,8 +340,20 @@ function openStore(sql, images) {
       return { name: str(b.name, 'tên thành phẩm', { required: true }), minutes: Math.round(numv(b.minutes, 'thời gian')),
         price: numv(b.price, 'giá bán'), emoji: str(b.emoji, 'biểu tượng', { max: 8 }) || '🎁', recipe,
         category: str(b.category, 'dòng hàng', { max: 80 }), style: str(b.style, 'phong cách', { max: 200 }), keywords: str(b.keywords, 'từ khóa', { max: 500 }),
-        descr: str(b.descr, 'mô tả', { max: 500 }), pack: numv(b.pack, 'bao bì') };
+        descr: str(b.descr, 'mô tả', { max: 500 }), pack: numv(b.pack, 'bao bì'), groups: await groupsOf(db, b.groups) };
     }
+    // Nhóm phụ liệu / thiết bị thành phẩm dùng. undefined = không gửi (giữ nguyên khi sửa)
+    async function groupsOf(db, list) {
+      if (list === undefined) return undefined;
+      const ids = [...new Set((Array.isArray(list) ? list : []).map(String))];
+      for (const g of ids) if (!await one(db, 'SELECT 1 FROM mat_groups WHERE id=?', [g])) throw bad('Nhóm phụ liệu / thiết bị không tồn tại');
+      return ids;
+    }
+    const writeGroups = async (db, id, groups) => {
+      if (groups === undefined) return;
+      await db.query('DELETE FROM product_groups WHERE product_id=?', [id]);
+      for (const g of groups) await db.query('INSERT INTO product_groups(product_id,group_id) VALUES(?,?)', [id, g]);
+    };
     const writeRecipe = async (db, id, recipe) => {
       await db.query('DELETE FROM recipe_items WHERE product_id=?', [id]);
       for (const r of recipe) await db.query('INSERT INTO recipe_items(product_id,material_id,qty) VALUES(?,?,?)', [id, r.m, r.q]);
@@ -283,7 +362,7 @@ function openStore(sql, images) {
       const f = await productFields(db, b), id = uid('p');
       await db.query('INSERT INTO products(id,name,emoji,minutes,price,photo,created,category,style,keywords,descr,pack) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
         [id, f.name, f.emoji, f.minutes, f.price, await storeImage(b.photo, null, junk), Date.now(), f.category, f.style, f.keywords, f.descr, f.pack]);
-      await writeRecipe(db, id, f.recipe); await addLog(db, 'product', id);
+      await writeRecipe(db, id, f.recipe); await writeGroups(db, id, f.groups); await addLog(db, 'product', id);
       return { id };
     });
     const updateProduct = (id, b) => write(async (db, junk) => {
@@ -292,6 +371,7 @@ function openStore(sql, images) {
       const f = await productFields(db, { emoji: old.emoji, category: old.category, style: old.style, keywords: old.keywords, descr: old.descr, pack: old.pack, ...b });
       await db.query('UPDATE products SET name=?,emoji=?,minutes=?,price=?,photo=?,category=?,style=?,keywords=?,descr=?,pack=? WHERE id=?',
         [f.name, f.emoji, f.minutes, f.price, await storeImage(b.photo, old.photo, junk), f.category, f.style, f.keywords, f.descr, f.pack, id]);
+      await writeGroups(db, id, f.groups);
       if (b.recipe === undefined) return { id }; // không gửi công thức = giữ nguyên
       await writeRecipe(db, id, f.recipe);
       return { id, recheck: await sales.pruneSwaps(db, id) };
@@ -497,9 +577,10 @@ function openStore(sql, images) {
     }
 
     return { state, updateProfile, updateStore, deleteStore, createMaterial, updateMaterial, deleteMaterial, adjustMaterial, importMaterials,
+      createGroup: b => write(async db => ({ id: await createGroup(db, b) })), updateGroup, deleteGroup, moveMaterials,
       createProduct, updateProduct, deleteProduct, makeProduct, createReceipt, updateReceipt, deleteReceipt, toggleLike, setPlan, planDone, seed, exportAll,
       createStore: b => write(db => createStore(db, b)),
-      imports: importerFor({ write, one, str, numv, uid, bad, actor, addLog, createStore, receiptInTx, writeRecipe }), ...sales, salesState: undefined, addGoods: undefined, takeForBatch: undefined, pruneSwaps: undefined, parseAlloc: undefined, finance };
+      imports: importerFor({ write, one, str, numv, uid, bad, actor, addLog, createStore, receiptInTx, writeRecipe, writeGroups, createGroup, productCost: sales.productCost }), ...sales, salesState: undefined, overheadMap: undefined, costParts: undefined, productCost: undefined, addGoods: undefined, takeForBatch: undefined, pruneSwaps: undefined, parseAlloc: undefined, finance };
   }
 
   const profile = async () => ({ ...DEFAULT_PROFILE, ...await getSetting(sql, 'profile', {}) });

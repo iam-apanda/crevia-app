@@ -812,3 +812,25 @@ label.chk input{width:20px;height:20px;accent-color:var(--ink)}
 .imp-link{font-size:13px;color:var(--sub);font-weight:600;cursor:pointer}
 .imp-link:hover{color:var(--ink)}
 .oi.imp-n{font-weight:700;font-size:16px;color:var(--ink)}
+
+/* ---------- Nhóm kho ---------- */
+.mk-seg{display:flex;gap:6px;padding:10px 16px 0;overflow-x:auto}
+.mk-seg button{flex:1;min-width:max-content;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--sub);font-weight:600;font-size:13.5px;display:flex;gap:6px;align-items:center;justify-content:center}
+.mk-seg button small{font-size:11.5px;font-weight:600;color:var(--muted)}
+.mk-seg button.on{background:var(--p3);border-color:var(--ink);color:var(--ink)}
+.mk-bar{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:space-between;padding:6px 16px 0;font-size:12.5px;color:var(--muted);line-height:1.4}
+.mk-bar>span:first-child{flex:1 1 240px}
+.mk-act{display:flex;gap:14px}
+.mk-act .link-btn{font-size:13px;padding:2px 0}
+.grp.mk-grp{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.grp.mk-grp b{color:var(--ink);font-size:13px}
+.grp.mk-grp .link-btn{font-size:12.5px;padding:0}
+.mk-rate{color:var(--ink);font-size:14px;white-space:nowrap}
+.pg-list{display:flex;flex-wrap:wrap;gap:6px 16px}
+.pg-list small,.mv-r small{color:var(--muted);font-size:12px}
+.mv-h{font-size:12.5px;font-weight:700;color:var(--sub);margin:10px 0 2px}
+.mv-r{display:flex;padding:4px 0}
+.cost-bd{margin:8px 0 6px;font-size:13px;color:var(--sub)}
+.cost-bd div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.cost-bd b{font-weight:600;color:var(--ink);white-space:nowrap}
+.pg-list label.chk,label.chk.mv-r{margin:4px 0;font-weight:500}

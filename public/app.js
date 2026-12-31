@@ -108,7 +108,7 @@ const hasSwap = v => Object.keys(v?.swap||{}).length>0;
 function canMake(p){ if(!p.recipe.length) return 0; const left={}; S.materials.forEach(m=>left[m.id]=m.stock);
   return recipesOf(p).reduce((t,rec)=>{const n=Math.max(0,Math.min(...rec.map(r=>r.q>0?Math.floor((left[r.m]||0)/r.q+1e-9):0))); rec.forEach(r=>left[r.m]-=r.q*n); return t+n},0);}
 function cost(p){return p.cost!=null?p.cost:p.recipe.reduce((s,r)=>{const m=mat(r.m);return s+(m?m.price*r.q:0)},0)} // máy chủ tính sẵn
-function low(m){return m.min>0 && m.stock<=m.min}
+function low(m){return m.kind!=='equip' && m.min>0 && m.stock<=m.min} // thiết bị không báo sắp hết
 function img(src, emoji, cls=''){return src?`<img src="${esc(src)}" alt="" loading="lazy">`:`<div class="ph ${cls}"><span>${emoji||'✿'}</span></div>`}
 // Ảnh đại diện shop ở màn đăng nhập: giống hệt trang chủ (ảnh đã tải lên, hoặc chữ cái đầu của tên shop)
 function brandAvatar(b){return `<div class="avatar av-big auth-av">${b.avatar?`<img src="${esc(b.avatar)}" alt="Ảnh đại diện ${esc(b.name)}">`:esc((b.name||'?').trim()[0]||'?')}</div>`}
@@ -360,7 +360,7 @@ function storeList(){
 const stockView = () => { try{ return localStorage.getItem('stockView')==='grid'?'grid':'list' }catch(e){ return 'list' } };
 function setStockView(v){ try{ localStorage.setItem('stockView',v) }catch(e){} render() }
 function stockFiltered(){
-  let list=S.materials.filter(m=>(!U.q||m.name.toLowerCase().includes(U.q.toLowerCase())));
+  let list=S.materials.filter(m=>kindOf(m)===(U.mk||'main')&&(!U.q||m.name.toLowerCase().includes(U.q.toLowerCase())));
   if(U.filter==='low') list=list.filter(low);
   if(U.store) list=list.filter(m=>m.store===U.store);
   return list;
@@ -377,6 +377,7 @@ function vStock(){
       <button class="${grid?'on':''}" onclick="setStockView('grid')" aria-label="Lưới ảnh" aria-pressed="${grid}">${ic.grid(18)}</button></div>
     <button class="add-btn" onclick="openMaterialForm()" aria-label="Thêm nguyên liệu">${ic.plus(22)}</button></div>
   ${khoSeg()}
+  ${mkSeg()}
   <div class="search">${ic.search(18)}<input id="q" placeholder="Tìm nguyên liệu…" aria-label="Tìm nguyên liệu" value="${esc(U.q)}" oninput="U.q=this.value;$('#stockList').innerHTML=stockRows()"></div>
   <div class="chips">
     <button class="chip ${U.filter==='all'&&!U.store?'on':''}" onclick="U.filter='all';U.store=null;render()">Tất cả</button>
@@ -389,8 +390,9 @@ function vStock(){
 function stockRows(){
   if(!S.materials.length) return `<div class="empty">Kho đang trống.<br><br><button class="ghost" style="width:auto;padding:10px 18px" onclick="openMaterialForm()">+ Thêm nguyên liệu</button></div>`;
   const list=stockFiltered();
-  if(!list.length) return `<div class="empty">Không có nguyên liệu phù hợp.</div>`;
+  if(!list.length) return `<div class="empty">${U.q||U.filter==='low'||U.store?'Không có nguyên liệu phù hợp.':`Chưa có ${KIND_L[U.mk||'main'].toLowerCase()} nào.<br><span class="sl-hint">Thêm mới, hoặc bấm <b>Chuyển nhóm</b> để đưa nguyên liệu có sẵn vào đây.</span>`}</div>`;
   if(stockView()==='grid') return `<div class="mgrid">${list.map(matCard).join('')}</div>`;
+  if((U.mk||'main')!=='main') return groupedRows(list, matRow);
   // Món sắp hết được ghim lên đầu, kèm nút "+ Mua" mở thẳng form hóa đơn
   const lo=list.filter(low), ok=list.filter(m=>!low(m));
   return (lo.length?`<div class="grp low">Cần mua thêm</div><div class="dlist">${lo.map(matRow).join('')}</div>`:'')+
@@ -429,7 +431,7 @@ function productPage(id){
     <div class="d-title">${esc(p.name)}</div>
     ${p.stopped?`<div class="stop-note">${ic.alert(16)}<div><b>Đã dừng sản xuất từ ${new Date(p.stopped).toLocaleDateString('vi-VN')}</b>Không còn trong kế hoạch làm đồ, không làm lô mới, không nhận đơn đặt làm. Hàng còn trong kho vẫn bán được.</div></div>`:''}
     <div class="d-meta"><span class="meta">${ic.clock(15)} ${dur(p.minutes)} / sp</span><span class="meta">${ic.box(15)} ${p.recipe.length} nguyên liệu</span></div>
-    ${can('revenue')?`<div class="kv"><div><small>Giá vốn</small><b>${money(cst)}</b></div><div><small>Giá bán</small><b>${money(p.price)}</b></div><div><small>Lãi / sp</small><b style="color:var(--ink)">${money(p.price-cst)}</b></div></div>`
+    ${can('revenue')?`<div class="kv"><div><small>Giá vốn</small><b>${money(cst)}</b></div><div><small>Giá bán</small><b>${money(p.price)}</b></div><div><small>Lãi / sp</small><b style="color:var(--ink)">${money(p.price-cst)}</b></div></div>${costBreakdown(p)}`
       :`<div class="kv"><div><small>Giá bán</small><b>${money(p.price)}</b></div>${can('mat')?`<div><small>Làm được</small><b>${c} sp</b></div>`:''}</div>`}
     ${goodsSection(p)}
     ${can('mat')?`<div class="section-h" style="padding:20px 0 4px"><h3>Định mức cho 1 thành phẩm</h3></div>
@@ -558,6 +560,7 @@ function openMaterialForm(id){
 function materialFields(m,submit,extra=''){return `<form onsubmit="${submit}">
     <div class="f">${uploader('Ảnh nguyên liệu','Chụp hoặc chọn từ thư viện',m?.photo,m?.emoji||'📷')}</div>
     <div class="f"><label>Tên nguyên liệu</label><input class="in" name="name" required maxlength="200" value="${esc(m?.name||'')}" placeholder="VD: Hạt ngọc trai 8mm"></div>
+    ${kindFields(m)}
     <div class="f2"><div class="f"><label>Số lượng tồn</label><input class="in" name="stock" type="number" min="0" step="any" required value="${m?.stock??''}"></div>
     <div class="f"><label>Đơn vị</label><input class="in" name="unit" required maxlength="20" value="${esc(m?.unit||'')}" placeholder="hạt, m, g, cuộn…"></div></div>
     <div class="f"><label>Định lượng mỗi đơn vị (nếu có)</label><div class="f2" style="margin:0"><input class="in" name="specQty" type="number" min="0" step="any" value="${m?.specQty||''}" placeholder="VD: 1,5 hoặc 200">
@@ -569,7 +572,7 @@ function materialFields(m,submit,extra=''){return `<form onsubmit="${submit}">
     ${extra}
   </form>`}
 const materialBody = fd => ({name:fd.get('name'),stock:fd.get('stock'),unit:fd.get('unit'),price:fd.get('price'),min:fd.get('min'),photo:fd.get('photo')||null,
-  specQty:fd.get('specQty')||0,specUnit:fd.get('specUnit')||'',...storeBody(fd)});
+  specQty:fd.get('specQty')||0,specUnit:fd.get('specUnit')||'',...storeBody(fd),...kindBody(fd)});
 // "1,5 m khổ/mét", "200 gr/hộp"
 const specTxt = m => m.specQty ? `${num(m.specQty)} ${m.specUnit}/${m.unit}` : '';
 async function saveMaterial(e,id){e.preventDefault();const form=e.target,body=materialBody(new FormData(form));
@@ -625,7 +628,7 @@ function openMaterial(id){
   const used=usesOf(id);
   const hist=S.receipts.filter(r=>r.items.some(i=>i.m===id));
   return `<div style="display:flex;gap:14px;align-items:center"><div class="thumb" style="width:72px;height:72px;border-radius:18px">${img(m.photo,m.emoji,'sm')}</div>
-    <div style="flex:1;min-width:0"><h2>${esc(m.name)}</h2><div class="lead" style="margin:0">${money(m.price)} / ${esc(m.unit)}${m.specQty?`<br>${esc(specTxt(m))}${m.price&&!/khổ/i.test(m.specUnit)?` · ≈ ${money(Math.round(m.price/m.specQty*100)/100)}/${esc(m.specUnit)}`:''}`:''}</div></div>
+    <div style="flex:1;min-width:0"><h2>${esc(m.name)}</h2><div class="lead" style="margin:0"><span class="pill" style="font-size:11px;padding:1px 8px">${KIND_L[kindOf(m)]}${grp(m.group)?' · '+esc(grp(m.group).name):''}</span><br>${money(m.price)} / ${esc(m.unit)}${m.specQty?`<br>${esc(specTxt(m))}${m.price&&!/khổ/i.test(m.specUnit)?` · ≈ ${money(Math.round(m.price/m.specQty*100)/100)}/${esc(m.specUnit)}`:''}`:''}</div></div>
     <button class="icon-btn" onclick="openMaterialForm('${id}')" aria-label="Sửa">${ic.edit(20)}</button></div>
   <div class="big-stock"><div><div style="font-size:12.5px;color:var(--muted)">Tồn kho</div><b>${num(m.stock)}</b> <span style="color:var(--muted)">${esc(m.unit)}</span>${low(m)?'<div class="warn">Dưới mức tối thiểu ('+num(m.min)+')</div>':''}</div>
     <div class="stepper"><button onclick="adj('${id}',-1)" aria-label="Bớt 1">${ic.minus(16)}</button><span style="font-size:12px;color:var(--muted)">±1</span><button onclick="adj('${id}',1)" aria-label="Thêm 1">${ic.plus(16)}</button></div></div>
@@ -657,14 +660,16 @@ function openProductForm(id){
     <div id="rows">${S.materials.length?(p?.recipe?.length?p.recipe:[{}]).map(recipeRow).join(''):''}</div>
     ${S.materials.length?'':`<div class="note" id="noMat">Kho chưa có nguyên liệu nào. Bấm <b>Tạo nguyên liệu mới</b> để thêm ngay tại đây, thông tin thành phẩm bạn đã nhập vẫn được giữ.</div>`}
     <div class="rr-act"><button type="button" class="link-btn" id="addRow" ${S.materials.length?'':'style="display:none"'} onclick="document.getElementById('rows').insertAdjacentHTML('beforeend',recipeRow())">${ic.plus(16)} Thêm nguyên liệu</button>
-    <button type="button" class="link-btn" onclick="newMaterialFor(null)">${ic.plus(16)} Tạo nguyên liệu mới</button></div>`:''}
+    <button type="button" class="link-btn" onclick="newMaterialFor(null)">${ic.plus(16)} Tạo nguyên liệu mới</button></div>
+    ${recipeExtraNote(p)}`:''}
+    ${productGroupFields(p)}
     <button class="primary">${ic.check(18)} Lưu thành phẩm</button>
     ${p?`<button type="button" class="del" onclick="delProduct('${p.id}')">Xóa thành phẩm</button>`:''}
   </form>`})}
 async function saveProduct(e,id){e.preventDefault();const form=e.target,fd=new FormData(form),ms=fd.getAll('rm'),qs=fd.getAll('rq');
   const body={name:fd.get('name'),minutes:fd.get('minutes'),price:fd.get('price'),photo:fd.get('photo')||null,
     category:fd.get('category')||'',style:fd.get('style')||'',keywords:fd.get('keywords')||'',descr:fd.get('descr')||'',...(can('revenue')?{pack:fd.get('pack')||0}:{}),
-    ...(can('mat')?{recipe:ms.map((m,i)=>({m,q:+qs[i]})).filter(r=>r.m&&r.m!==NEW_MAT)}:{})};
+    ...(can('mat')?{recipe:ms.map((m,i)=>({m,q:+qs[i]})).filter(r=>r.m&&r.m!==NEW_MAT)}:{}), groups:fd.getAll('pg')};
   await submitting(form,async()=>{
     let newId=id, recheck=[];
     const ok=await act(async()=>{const r=id?await api('PUT',`/api/products/${id}`,body):await api('POST','/api/products',body);newId=r.id;recheck=r.recheck||[]},'Đã lưu thành phẩm');
@@ -807,7 +812,7 @@ function delStore(id){if(!confirm('Xóa nơi mua này? Nguyên liệu và hóa �
 /* --- import CSV --- */
 let PENDING=[];
 function openImport(){PENDING=[];sheet(()=>`<h2>Nhập nguyên liệu từ file</h2><div class="lead">Từ Excel/Google Sheets: <b>File → Lưu dạng CSV (UTF-8)</b>, rồi chọn file ở đây.</div>
-  <div class="note">Các cột: <code>ten</code> <code>don_vi</code> <code>so_luong</code> <code>gia</code> <code>toi_thieu</code> <code>noi_mua</code> <code>dia_chi</code><br>Trùng tên → cộng thêm số lượng.</div>
+  <div class="note">Các cột: <code>ten</code> <code>don_vi</code> <code>so_luong</code> <code>gia</code> <code>toi_thieu</code> <code>noi_mua</code> <code>dia_chi</code> <code>nhom</code> (Nguyên liệu chính / Phụ liệu / Thiết bị) <code>nhom_con</code> (VD Phụ liệu may, Máy may; chưa có thì tạo mới)<br>Trùng tên → cộng thêm số lượng.</div>
   <label class="upl"><div class="pv">${ic.file(24)}</div><span>Chọn file .csv<small>Xem trước trước khi nhập</small></span><input type="file" accept=".csv,text/csv" hidden onchange="readCSV(this)"></label>
   <div id="csvPrev"></div>
   <button class="link-btn" onclick="dlTemplate()">${ic.download(16)} Tải file mẫu</button>`)}
@@ -820,14 +825,14 @@ function readCSV(input){const f=input.files[0];if(!f)return;const r=new FileRead
   const rows=parseCSV(String(r.result).replace(/^﻿/,''));if(!rows.length){$('#csvPrev').innerHTML='<div class="note">File trống.</div>';return}
   const h=rows.shift().map(x=>x.trim().toLowerCase());const g=(row,k)=>row[h.indexOf(k)]?.trim()||'';
   const n=v=>+String(v).replace(/[^\d.,-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.')||0;
-  PENDING=rows.map(row=>({name:g(row,'ten'),unit:g(row,'don_vi'),stock:n(g(row,'so_luong')),price:n(g(row,'gia')),min:n(g(row,'toi_thieu')),store:g(row,'noi_mua'),addr:g(row,'dia_chi')})).filter(x=>x.name);
+  PENDING=rows.map(row=>({name:g(row,'ten'),unit:g(row,'don_vi'),stock:n(g(row,'so_luong')),price:n(g(row,'gia')),min:n(g(row,'toi_thieu')),store:g(row,'noi_mua'),addr:g(row,'dia_chi'),kind:g(row,'nhom'),group:g(row,'nhom_con')})).filter(x=>x.name);
   $('#csvPrev').innerHTML=PENDING.length?`<table class="pv"><tr><th>Tên</th><th>SL</th><th>Giá</th><th>Nơi mua</th></tr>${PENDING.slice(0,50).map(x=>`<tr><td>${esc(x.name)}</td><td>${num(x.stock)} ${esc(x.unit)}</td><td>${money(x.price)}</td><td>${esc(x.store)}</td></tr>`).join('')}</table>
     ${PENDING.length>50?`<div style="font-size:12px;color:var(--muted)">…và ${PENDING.length-50} dòng nữa</div>`:''}
     <button class="primary" onclick="doImport(this)">${ic.check(18)} Nhập ${PENDING.length} nguyên liệu</button>`:'<div class="note">Không đọc được dòng nào — kiểm tra lại tên cột (dòng đầu tiên).</div>'};r.readAsText(f,'utf-8')}
 async function doImport(btn){btn.disabled=true;let res;
   const ok=await act(async()=>{res=await api('POST','/api/materials/import',{rows:PENDING})});
   btn.disabled=false; if(ok){toast(`Đã thêm ${res.added} · cộng dồn ${res.merged} nguyên liệu`);U.sheet=null;go('stock')}}
-function dlTemplate(){const csv='﻿ten,don_vi,so_luong,gia,toi_thieu,noi_mua,dia_chi\nHạt ngọc trai 8mm,hạt,150,1200,50,Tiệm Hạt Xinh,12 Hàng Bồ Hà Nội\nVải lụa satin,m,5,45000,2,Chợ Đồng Xuân,Đồng Xuân Hà Nội\n';
+function dlTemplate(){const csv='﻿ten,don_vi,so_luong,gia,toi_thieu,noi_mua,dia_chi,nhom,nhom_con\nVải lụa satin,m,5,45000,2,Chợ Đồng Xuân,Đồng Xuân Hà Nội,Nguyên liệu chính,\nHạt ngọc trai 8mm,hạt,150,1200,50,Tiệm Hạt Xinh,12 Hàng Bồ Hà Nội,Phụ liệu,Phụ liệu trang sức\nMáy may Juki,cái,1,6000000,0,,,Thiết bị,Máy may\n';
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='mau-nguyen-lieu.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 
 /* =========================================================
