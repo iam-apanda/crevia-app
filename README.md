@@ -21,7 +21,7 @@ Quản lý nguyên liệu, thành phẩm, hóa đơn và kế hoạch làm đồ
 4. **Thanh điều hướng dưới cùng:** Trang chủ · Kho · **＋** · Bán hàng · Xu hướng. Giao diện và nhóm: bấm ảnh đại diện ở góc trên hoặc nút ✎ ở Trang chủ.
 5. **Trên máy tính** (cửa sổ rộng từ 1024px): cùng link, app tự đổi bố cục. Menu là một khung nổi bên trái, có nút "Thêm mới" ở trên cùng. Ảnh bìa Trang chủ tràn viền phía sau menu, ảnh đại diện shop lớn hơn. Nội dung dùng gần hết bề ngang; bảng tin, nguyên liệu, thành phẩm, hóa đơn và nơi mua chia 2 cột khi màn đủ rộng. Lãi lỗ, Định giá và Xu hướng chia nhiều cột: Định giá để phần nhập bên trái, giá gợi ý và dự báo bên phải; Xu hướng có lịch đăng cả tuần trên một hàng và bài mẫu dạng lưới. Các bảng nhập liệu mở thành hộp thoại giữa màn hình. Điện thoại và máy tính bảng giữ giao diện như cũ.
    - **Kho › Nguyên liệu:** tồn kho từng nguyên liệu. Nút **＋** để thêm. Bấm vào một nguyên liệu để sửa, cộng/trừ nhanh, xem đã dùng ở thành phẩm nào.
-   - **Kho › Thành phẩm:** tồn theo màu/size, gợi ý món nên làm thêm. Bấm một món để **Làm xong 1 lô** (cộng kho thành phẩm, trừ nguyên liệu), **Kiểm kho / hàng lỗi**, **Đăng bán nhanh** (chép mô tả + màu còn hàng + giá).
+   - **Kho › Thành phẩm:** tồn theo màu/size, gợi ý món nên làm thêm. Bấm một món để **Làm xong 1 lô** (cộng kho thành phẩm, trừ nguyên liệu theo từng màu), **Kiểm kho / hàng lỗi**, **Đăng bán nhanh** (chép mô tả + màu còn hàng + giá).
    - **Bán hàng › Đơn hàng:** tạo đơn khi khách chốt, theo dõi Chờ tiền → Đang làm → Cần gửi → Đã gửi, gửi QR chuyển khoản cho khách.
    - **Bán hàng › Lãi lỗ** (chủ xưởng và thành viên được bật quyền báo cáo): lãi tuần / tháng / quý / cả năm, tổng doanh thu, tiền đi đâu, lãi theo món, chi phí cố định, khoản chi, tải CSV. Từ đây mở **Định giá & dự báo lãi**.
    - **Công thức thành phẩm:** khai báo nguyên liệu cần cho 1 sản phẩm và thời gian làm. Thiếu nguyên liệu trong kho thì chọn **＋ Nguyên liệu mới…** (hoặc bấm **Tạo nguyên liệu mới**): một bảng mở chồng lên, lưu xong bạn quay lại thành phẩm với nguyên liệu đã chọn sẵn, không phải nhập lại gì.
@@ -313,7 +313,8 @@ Với Tết:
 - **Thành phẩm:**
   - Định mức nguyên liệu cho 1 sản phẩm, thời gian làm, giá bán, giá vốn, lãi, mô tả ngắn để đăng bán.
   - Tồn kho theo màu/size. Món chưa chia màu thì có 1 dòng "Chung"; thêm màu đầu tiên khi dòng này còn 0 thì app đổi tên dòng đó.
-  - **Làm xong 1 lô:** chọn số đã làm cho từng màu/size. App cộng kho thành phẩm và trừ nguyên liệu theo định mức. Thiếu nguyên liệu thì không trừ gì.
+  - **Làm xong 1 lô:** chọn số đã làm cho từng màu/size. App cộng kho thành phẩm và trừ đúng nguyên liệu của từng màu. Thiếu nguyên liệu thì không trừ gì.
+  - **Nguyên liệu riêng theo màu/size:** mỗi màu bắt đầu bằng công thức chung. Bấm vào màu ở Tồn kho (hoặc "Đổi nguyên liệu" trong bảng Làm xong 1 lô) để thay từng nguyên liệu bằng loại khác cùng đơn vị, VD Hồng phấn dùng vải hồng thay vải kem; chưa có trong kho thì chọn "＋ Nguyên liệu mới…". Định mức lấy theo công thức chung. Giá vốn, kiểm kho, đơn đặt làm và kế hoạch đều tính theo màu. Khi công thức chung bỏ một nguyên liệu, app nhắc màu nào cần chọn lại. Set quà / combo vẫn tính theo công thức chung.
   - **Nên làm thêm:** lấy nhịp bán nhanh hơn giữa 14 và 30 ngày qua; món chỉ còn đủ dưới 14 ngày thì gợi ý làm đủ cho 3 tuần, kèm nguyên liệu đủ làm bao nhiêu.
   - **Kiểm kho / hàng lỗi:** nhập số đếm thực tế. Hàng thiếu (hỏng khi làm, tặng khách, làm mẫu chụp ảnh, thất lạc) × giá vốn được ghi thành khoản chi.
   - **Đăng bán nhanh:** mô tả tự viết từ mô tả ngắn + màu còn hàng + giá, sửa được và app nhớ bản đã sửa. Sao chép hoặc chia sẻ kèm ảnh món.

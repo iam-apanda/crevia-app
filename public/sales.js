@@ -36,6 +36,9 @@ const icCopy = s => I('<rect x="8" y="8" width="12" height="12" rx="2"/><path d=
 
 const variantsOf = pid => (S.variants||[]).filter(v=>v.p===pid);
 const vName = v => v?.name || 'Chung';
+const sameUnit = (a,b) => !!a&&!!b&&a.unit.trim().toLowerCase()===b.unit.trim().toLowerCase();
+const matNames = (p,v) => recipeOf(p,v).map(r=>mat(r.m)).filter(Boolean).map(m=>esc(m.name)).join(' · ');
+const vCost = (p,v) => v.cost??cost(p); // giá vốn nguyên liệu theo màu/size
 const goods = pid => variantsOf(pid).reduce((t,v)=>t+(v.stock||0),0);
 const freeOf = v => Math.max(0,(v.stock||0)-(v.held||0));
 const owedOf = o => Math.max(0,o.total-o.paid);
@@ -75,7 +78,7 @@ function khoSeg(){
 }
 function vGoods(){
   const ps=S.products, total=ps.reduce((t,p)=>t+goods(p.id),0);
-  const val=can('revenue')?ps.reduce((t,p)=>t+goods(p.id)*cost(p),0):0;
+  const val=can('revenue')?ps.reduce((t,p)=>t+variantsOf(p.id).reduce((s,v)=>s+(v.stock||0)*vCost(p,v),0),0):0;
   return `<div class="topbar kho-top"><div class="kt"><h1>Kho thành phẩm</h1>
       <div class="kt-sub">${can('goods')?`${total} món sẵn bán`:'Tồn kho đang ẩn'}${val?` · vốn ≈ ${moneyShort(val)}`:''}</div></div>
     <button class="add-btn" onclick="openProductForm()" aria-label="Tạo thành phẩm">${ic.plus(22)}</button></div>
@@ -96,7 +99,7 @@ function goodsSection(p){
   if(!can('goods')) return '';
   const vs=variantsOf(p.id);
   return `<div class="section-h" style="padding:20px 0 4px"><h3>Tồn kho</h3><a onclick="openVariantForm('${p.id}')">+ Thêm màu / size</a></div>
-    <div class="sl-vlist">${vs.length?vs.map(v=>`<button class="sl-vrow" onclick="openVariantForm('${p.id}','${v.id}')"><span class="nm">${esc(vName(v))}</span>
+    <div class="sl-vlist">${vs.length?vs.map(v=>`<button class="sl-vrow" onclick="openVariantForm('${p.id}','${v.id}')"><span class="nm">${esc(vName(v))}${can('mat')&&hasSwap(v)?`<small>${matNames(p,v)}${can('revenue')&&vCost(p,v)!==cost(p)?` · vốn ${money(vCost(p,v)+(p.pack||0))}`:''}</small>`:''}</span>
       ${v.held?`<span class="sl-tag">giữ ${v.held} cho đơn</span>`:''}<b class="${freeOf(v)<=1?'warn':''}">${v.stock}</b></button>`).join('')
       :`<div class="sl-hint" style="padding:8px 0">Chưa có hàng. Bấm "Làm xong 1 lô" khi làm xong để cộng vào kho.</div>`}</div>
     <div class="f2" style="margin-top:4px">${p.stopped?'':`<button class="primary" style="margin-top:8px" onclick="openBatch('${p.id}')">${ic.plus(18)} Làm xong 1 lô</button>`}
@@ -134,14 +137,26 @@ function movesSection(p){
 }
 
 function openVariantForm(pid,vid){
-  const v=vid?S.variants.find(x=>x.id===vid):null;
-  sheet2(`<h2>${v?'Sửa màu / size':'Thêm màu / size'}</h2><div class="lead">${v?'Đổi tên hoặc xóa khi đã hết hàng.':'VD: Hồng phấn, Đỏ đô, size M. Tồn kho bắt đầu từ 0.'}</div>
+  const v=vid?S.variants.find(x=>x.id===vid):null, p=prod(pid), rec=can('mat')?p.recipe.filter(r=>mat(r.m)):[];
+  sheet2(`<h2>${v?'Sửa màu / size':'Thêm màu / size'}</h2><div class="lead">${rec.length?'Chọn đúng nguyên liệu của màu/size này để app trừ kho và tính giá vốn cho đúng.':v?'Đổi tên hoặc xóa khi đã hết hàng.':'VD: Hồng phấn, Đỏ đô, size M. Tồn kho bắt đầu từ 0.'}</div>
     <form onsubmit="saveVariant(event,'${pid}','${vid||''}')"><div class="f"><label>Tên</label><input class="in" name="name" required maxlength="40" value="${esc(v?.name||'')}" placeholder="VD: Hồng phấn"></div>
+    ${rec.map(r=>{const b=mat(r.m),cur=v?.swap?.[r.m]||r.m;return `<div class="f"><label>${esc(b.name)} · ${num(r.q)} ${esc(b.unit)} / sp</label>
+      <select class="in" name="sw" data-base="${r.m}" data-prev="${cur}" onchange="if(this.value===NEW_MAT)newMaterialFor(this);else this.dataset.prev=this.value">${swapOptions(r.m,cur)}</select></div>`}).join('')}
+    ${rec.length?'<div class="sl-hint" style="margin:0 0 12px">Chỉ hiện nguyên liệu cùng đơn vị. Định mức lấy theo công thức chung.</div>':''}
     <button class="primary">${ic.check(18)} Lưu</button>${v?`<button type="button" class="del" onclick="delVariant('${vid}')">Xóa màu / size này</button>`:''}</form>`);
-  setTimeout(()=>$('#layer2 input')?.focus(),50);
+  if(!v) setTimeout(()=>$('#layer2 input')?.focus(),50);
+}
+// Nguyên liệu dùng thay được: cùng đơn vị, loại có tên giống nhau (VD cùng "Vải lụa…") xếp trước
+function swapOptions(baseId,cur){
+  const b=mat(baseId), words=s=>s.toLowerCase().split(/\s+/), bw=words(b.name);
+  const like=m=>{const w=words(m.name);let n=0;while(n<bw.length&&w[n]===bw[n])n++;return n*10+w.filter(x=>bw.includes(x)).length};
+  const list=S.materials.filter(m=>m.id!==baseId&&(sameUnit(m,b)||m.id===cur)).sort((x,y)=>like(y)-like(x));
+  const opt=(m,t='')=>`<option value="${m.id}" ${m.id===cur?'selected':''}>${m.emoji} ${esc(m.name)}${t} · còn ${num(m.stock)} ${esc(m.unit)}</option>`;
+  return opt(b,' (chung)')+list.map(m=>opt(m)).join('')+`<option value="${NEW_MAT}">＋ Nguyên liệu mới…</option>`;
 }
 async function saveVariant(e,pid,vid){e.preventDefault();const form=e.target,name=new FormData(form).get('name');
-  await submitting(form,async()=>{ if(await act(()=>vid?api('PUT',`/api/variants/${vid}`,{name}):api('POST',`/api/products/${pid}/variants`,{name}),'Đã lưu màu / size')) closeSheet2(); });}
+  const sel=[...form.querySelectorAll('select[name=sw]')], swaps=sel.length?Object.fromEntries(sel.map(s=>[s.dataset.base,s.value])):undefined;
+  await submitting(form,async()=>{ if(await act(()=>vid?api('PUT',`/api/variants/${vid}`,{name,swaps}):api('POST',`/api/products/${pid}/variants`,{name,swaps}),'Đã lưu màu / size')) closeSheet2(); });}
 function delVariant(id){if(!confirm('Xóa màu / size này?'))return; act(()=>api('DELETE',`/api/variants/${id}`),'Đã xóa').then(ok=>ok&&closeSheet2())}
 
 function openBatch(pid){
@@ -150,10 +165,14 @@ function openBatch(pid){
   sheet(()=>batchSheet(pid));
 }
 function batchSheet(pid){
-  const p=prod(pid), vs=variantsOf(pid), rows=vs.length?vs:[{id:'',name:''}], n=Object.values(SL.batch).reduce((t,x)=>t+x,0);
-  return `<h2>Làm xong 1 lô</h2><div class="lead">${esc(p.name)} · chọn số đã làm xong cho từng màu/size. App cộng vào kho và trừ nguyên liệu theo định mức.</div>
-  ${rows.map(v=>`<div class="sl-step"><span>${esc(vName(v))}</span>${stepper(`SL.batch['${v.id}']`,SL.batch[v.id]||0,0)}</div>`).join('')}
-  ${n&&can('mat')?`<div class="lines">${p.recipe.map(r=>{const m=mat(r.m);if(!m)return'';const ok=m.stock>=r.q*n-1e-9;return `<div class="${ok?'':'warn'}">${num(r.q*n)} ${esc(m.unit)} × ${esc(m.name)}${ok?'':` (kho còn ${num(m.stock)})`}</div>`}).join('')}</div>`:''}
+  const p=prod(pid), vs=variantsOf(pid), rows=vs.length?vs:[{id:'',name:''}];
+  if(vs.length&&''in SL.batch){ SL.batch[vs[0].id]=SL.batch['']; delete SL.batch['']; } // vừa thêm màu đầu tiên ngay trong bảng này
+  const need=new Map(); rows.forEach(v=>{const k=SL.batch[v.id]||0; if(k) recipeOf(p,v).forEach(r=>need.set(r.m,(need.get(r.m)||0)+r.q*k))});
+  const n=Object.values(SL.batch).reduce((t,x)=>t+x,0);
+  return `<h2>Làm xong 1 lô</h2><div class="lead">${esc(p.name)} · chọn số đã làm xong cho từng màu/size. App cộng vào kho và trừ đúng nguyên liệu của màu đó.</div>
+  ${rows.map(v=>`<div class="sl-step"><span>${esc(vName(v))}${v.name&&can('mat')&&p.recipe.length?`<small>${matNames(p,v)}</small><button type="button" class="link-btn sl-swap" onclick="openVariantForm('${pid}','${v.id}')">Đổi nguyên liệu</button>`:''}</span>${stepper(`SL.batch['${v.id}']`,SL.batch[v.id]||0,0)}</div>`).join('')}
+  <button type="button" class="link-btn" onclick="openVariantForm('${pid}')">${ic.plus(16)} Thêm màu / size</button>
+  ${n&&can('mat')?`<div class="lines">${[...need].map(([id,q])=>{const m=mat(id);if(!m)return'';const ok=m.stock>=q-1e-9;return `<div class="${ok?'':'warn'}">${num(q)} ${esc(m.unit)} × ${esc(m.name)}${ok?'':` (kho còn ${num(m.stock)})`}</div>`}).join('')}</div>`:''}
   ${n?`<div class="total"><b>Thời gian</b> | ${dur(p.minutes*n)}</div>`:''}
   <button class="primary" ${n?'':'disabled'} onclick="saveBatch(this,'${pid}')">${ic.check(18)} ${n?`Thêm ${n} món vào kho`:'Chọn số lượng'}</button>`;
 }
@@ -168,11 +187,11 @@ async function saveBatch(btn,pid){btn.disabled=true;
 function openCheck(pid){SL.check={}; variantsOf(pid).forEach(v=>SL.check[v.id]=v.stock); SL.reason=LOSS[0]; sheet(()=>checkSheet(pid))}
 function checkSheet(pid){
   const p=prod(pid), vs=variantsOf(pid);
-  const missing=vs.reduce((t,v)=>t+Math.max(0,v.stock-SL.check[v.id]),0), extra=vs.reduce((t,v)=>t+Math.max(0,SL.check[v.id]-v.stock),0);
+  const loss=vs.reduce((t,v)=>t+Math.max(0,v.stock-SL.check[v.id])*vCost(p,v),0), missing=vs.reduce((t,v)=>t+Math.max(0,v.stock-SL.check[v.id]),0), extra=vs.reduce((t,v)=>t+Math.max(0,SL.check[v.id]-v.stock),0);
   return `<h2>Kiểm kho / hàng lỗi</h2><div class="lead">Đếm thực tế từng màu/size. Hàng thiếu được ghi vào khoản chi (số món × giá vốn) ở Lãi lỗ.</div>
   ${vs.map(v=>{const d=SL.check[v.id]-v.stock;return `<div class="sl-step"><span>${esc(vName(v))}<small class="${d<0?'warn':d>0?'blue':''}">${d===0?'khớp':d<0?`thiếu ${-d}`:`dư ${d}`}</small></span>${stepper(`SL.check['${v.id}']`,SL.check[v.id],0)}</div>`}).join('')}
   ${missing?`<div class="f" style="margin-top:12px"><label>Lý do thiếu</label><div class="chips" style="padding:0;flex-wrap:wrap">${LOSS.map(r=>`<button type="button" class="chip ${SL.reason===r?'on':''}" onclick="SL.reason='${r}';render()">${r}</button>`).join('')}</div></div>
-    <div class="note">${missing} món thiếu${can('revenue')?` × giá vốn ${money(cost(p))} = <b>${money(missing*cost(p))}</b>`:''} sẽ ghi vào khoản chi.</div>`:''}
+    <div class="note">${missing} món thiếu${can('revenue')?`, giá vốn <b>${money(loss)}</b>`:''} sẽ ghi vào khoản chi.</div>`:''}
   <button class="primary" onclick="saveCheck(this,'${pid}')">${ic.check(18)} ${missing||extra?'Lưu số đếm':'Số khớp, lưu kiểm kho'}</button>`;
 }
 async function saveCheck(btn,pid){btn.disabled=true;let r;
@@ -223,6 +242,8 @@ function orderLines(){
   for(const p of S.products){
     const vs=variantsOf(p.id);
     if(p.stopped&&(f.kind==='custom'||!vs.some(v=>freeOf(v)>0))) continue; // đã dừng: chỉ bán hàng còn sẵn
+    // đặt làm: món có màu dùng nguyên liệu riêng thì chọn được từng màu, để lúc làm xong trừ đúng nguyên liệu
+    if(f.kind==='custom'&&vs.some(hasSwap)) for(const v of vs) out.push({key:p.id+':'+v.id, p, v, max:99});
     if(f.kind==='custom'||!vs.length) out.push({key:p.id+':', p, v:null, max:f.kind==='custom'?99:0});
     else for(const v of vs) out.push({key:p.id+':'+v.id, p, v, max:v.stock==null?99:freeOf(v)});
   }
@@ -251,7 +272,7 @@ function orderFormPage(){
     <div class="sl-hint">${custom?'Làm theo yêu cầu: không trừ kho thành phẩm. Khi bấm "Làm xong", app trừ nguyên liệu.':'Bán từ kho thành phẩm: app giữ hàng cho đơn, trừ kho khi gửi.'}</div>
 
     <div class="sl-h">Món</div>
-    ${m.lines.length?m.lines.map(l=>{const q=f.qty[l.key]||0;return `<div class="sl-step"><span>${esc(l.p.name)}${l.v?.name?` · ${esc(l.v.name)}`:''}<small>${money(l.p.price)}${!custom&&l.v&&l.v.stock!=null?` · còn ${l.max}`:''}${!custom&&!l.v?' · chưa có hàng':''}</small></span>
+    ${m.lines.length?m.lines.map(l=>{const q=f.qty[l.key]||0;return `<div class="sl-step"><span>${esc(l.p.name)}${l.v?.name?` · ${esc(l.v.name)}`:''}<small>${money(l.p.price)}${!custom&&l.v&&l.v.stock!=null?` · còn ${l.max}`:''}${!custom&&!l.v?' · chưa có hàng':''}${custom&&!l.v&&variantsOf(l.p.id).some(hasSwap)?' · màu khác, theo công thức chung':''}</small></span>
       ${l.max>0||q?stepper(`SL.f.qty['${l.key}']`,q,0,l.max):'<small class="muted">hết</small>'}</div>`}).join(''):`<div class="note">Chưa có thành phẩm. Tạo thành phẩm trước ở Kho.</div>`}
     ${custom?`<div class="sl-h" style="margin-top:14px">Món riêng <small class="muted" style="font-weight:500">không có sẵn trong danh sách</small></div>
       ${f.own.map((x,i)=>`<div class="sl-step"><span>${esc(x.name)}<small>${money(x.price)}${x.recipe.length?` · ${x.recipe.length} nguyên liệu`:' · chưa chọn nguyên liệu'}${x.save?' · lưu thành thành phẩm':''}</small></span>

@@ -53,8 +53,8 @@ async function createApp(opts = {}) {
       s.receipts = s.receipts.map(r => ({ ...r, total: null, items: r.items.map(i => ({ ...i, p: null })) }));
       s.orders = s.orders.map(o => ({ ...o, ship_fee: null, items: o.items.map(i => ({ ...i, cost: null })) }));
     }
-    if (!perms.mat) { s.materials = []; s.receipts = []; s.stores = []; }
-    if (!perms.revenue) { s.pricing = null; s.fixedMonthly = null; s.products = s.products.map(p => ({ ...p, pack: null, cost: null })); }
+    if (!perms.mat) { s.materials = []; s.receipts = []; s.stores = []; s.variants = s.variants.map(v => ({ ...v, swap: {} })); }
+    if (!perms.revenue) { s.pricing = null; s.fixedMonthly = null; s.products = s.products.map(p => ({ ...p, pack: null, cost: null })); s.variants = s.variants.map(v => ({ ...v, cost: null })); }
     if (!perms.goods) { s.variants = s.variants.map(v => ({ ...v, stock: null })); s.moves = []; s.sold = {}; }
     return s;
   }
@@ -124,8 +124,8 @@ async function createApp(opts = {}) {
     ['DELETE', '/api/products/:id', (p, b, ctx, st) => st.deleteProduct(p.id)],
     ['POST', '/api/products/:id/make', (p, b, ctx, st) => st.makeProduct(p.id, b)],
     /* ---- kho thành phẩm: màu/size, kiểm kho, mô tả đăng bán ---- */
-    ['POST', '/api/products/:id/variants', (p, b, ctx, st) => { needGoods(ctx); return st.addVariant(p.id, b); }],
-    ['PUT', '/api/variants/:id', (p, b, ctx, st) => { needGoods(ctx); return st.renameVariant(p.id, b); }],
+    ['POST', '/api/products/:id/variants', (p, b, ctx, st) => { needGoods(ctx); if (!ctx.user.perms.mat) delete b.swaps; return st.addVariant(p.id, b); }],
+    ['PUT', '/api/variants/:id', (p, b, ctx, st) => { needGoods(ctx); if (!ctx.user.perms.mat) delete b.swaps; return st.renameVariant(p.id, b); }],
     ['DELETE', '/api/variants/:id', (p, b, ctx, st) => { needGoods(ctx); return st.deleteVariant(p.id); }],
     ['POST', '/api/products/:id/check', (p, b, ctx, st) => { needGoods(ctx); return st.checkStock(p.id, b); }],
     ['POST', '/api/products/:id/stop', (p, b, ctx, st) => st.setStopped(p.id, b)],
@@ -170,7 +170,7 @@ async function createApp(opts = {}) {
     ['POST', '/api/logs/:id/like', (p, b, ctx, st) => st.toggleLike(p.id)],
 
     ['PUT', '/api/plan', (p, b, ctx, st) => st.setPlan(b.plan ?? null)],
-    ['POST', '/api/plan/done', (p, b, ctx, st) => st.planDone(Number(b.day), Number(b.idx))],
+    ['POST', '/api/plan/done', (p, b, ctx, st) => st.planDone(Number(b.day), Number(b.idx), b.v)],
 
     /* ---- Nhắc hẹn giao: thông báo đẩy ---- */
     ['GET', '/api/push/key', async () => ({ key: await reminder.publicKey() })],

@@ -100,7 +100,13 @@ const making = p => !p.stopped; // còn sản xuất (món đã dừng không v�
 const store = id => S.stores.find(x=>x.id===id);
 function ago(ts){const d=(Date.now()-ts)/1000; if(d<60)return'vừa xong'; if(d<3600)return Math.floor(d/60)+' phút'; if(d<86400)return Math.floor(d/3600)+' giờ'; if(d<86400*7)return Math.floor(d/86400)+' ngày'; return new Date(ts).toLocaleDateString('vi-VN');}
 function dur(m){m=Math.round(m);const h=Math.floor(m/60),mm=m%60; return [h?h+' giờ':'',mm?mm+' phút':''].filter(Boolean).join(' ') || '0 phút';}
-function canMake(p){ if(!p.recipe.length) return 0; return Math.min(...p.recipe.map(r=>{const m=mat(r.m);return m&&r.q>0?Math.floor(m.stock/r.q+1e-9):0}));}
+/* Công thức thật của một màu/size: công thức chung, thay nguyên liệu nào màu đó chọn riêng (v.swap). Hai dòng cùng về một nguyên liệu thì cộng lại. */
+function recipeOf(p,v){const o=new Map(); p.recipe.forEach(r=>{const m=v?.swap?.[r.m]||r.m;o.set(m,(o.get(m)||0)+r.q)}); return [...o].map(([m,q])=>({m,q}))}
+const recipesOf = p => {const vs=variantsOf(p.id); return vs.length?vs.map(v=>recipeOf(p,v)):[p.recipe]};
+const hasSwap = v => Object.keys(v?.swap||{}).length>0;
+// Số món làm được từ kho: lần lượt từng màu, màu sau chỉ dùng phần nguyên liệu còn lại
+function canMake(p){ if(!p.recipe.length) return 0; const left={}; S.materials.forEach(m=>left[m.id]=m.stock);
+  return recipesOf(p).reduce((t,rec)=>{const n=Math.max(0,Math.min(...rec.map(r=>r.q>0?Math.floor((left[r.m]||0)/r.q+1e-9):0))); rec.forEach(r=>left[r.m]-=r.q*n); return t+n},0);}
 function cost(p){return p.cost!=null?p.cost:p.recipe.reduce((s,r)=>{const m=mat(r.m);return s+(m?m.price*r.q:0)},0)} // máy chủ tính sẵn
 function low(m){return m.min>0 && m.stock<=m.min}
 function img(src, emoji, cls=''){return src?`<img src="${esc(src)}" alt="" loading="lazy">`:`<div class="ph ${cls}"><span>${emoji||'✿'}</span></div>`}
@@ -231,11 +237,12 @@ function nav(){
   return `<nav class="nav"><div class="nav-brand">CREVIA</div>${b('home',ic.home,'Trang chủ')}${b('stock',ic.box,'Kho')}<button class="plus" onclick="openAdd()" aria-label="Thêm">${ic.plus(24)}<span class="nl">Thêm mới</span></button>${b('sales',icCart,'Bán hàng')}${b('trend',trIc,'Xu hướng')}</nav>`;
 }
 function topbar(title,right=''){return `<div class="topbar"><button class="av-btn" onclick="go('theme')" aria-label="Giao diện & nhóm">${avatarHTML('mini-av')}</button><h1>${title}</h1>${right}</div>`}
-function closeSheet(){closeSheet2();U.sheet=null;render()}
-function sheet(fn){closeSheet2();U.sheet=fn;render(); const s=$('.sheet'); if(s) s.scrollTop=0}
+function closeSheet(){L2_UNDER=null;closeSheet2();U.sheet=null;render()}
+function sheet(fn){L2_UNDER=null;closeSheet2();U.sheet=fn;render(); const s=$('.sheet'); if(s) s.scrollTop=0}
 /* Bảng thứ hai chồng lên bảng đang mở. Không vẽ lại màn hình, nên form bên dưới giữ nguyên mọi thứ đã nhập. */
-function sheet2(html){closeSheet2();$('#app').insertAdjacentHTML('beforeend',`<div id="layer2"><div class="scrim s2" onclick="closeSheet2()"></div><div class="sheet s2"><div class="grab"></div>${html}</div></div>`)}
-function closeSheet2(){$('#layer2')?.remove()}
+let L2_UNDER=null; // bảng chồng đang tạm cất khi mở thêm một bảng nữa (tạo nguyên liệu từ form màu/size); đóng bảng trên thì hiện lại
+function sheet2(html){const under=L2_UNDER;L2_UNDER=null;closeSheet2();L2_UNDER=under;$('#app').insertAdjacentHTML('beforeend',`<div id="layer2"><div class="scrim s2" onclick="closeSheet2()"></div><div class="sheet s2"><div class="grab"></div>${html}</div></div>`)}
+function closeSheet2(){$('#layer2')?.remove(); if(L2_UNDER){$('#app').appendChild(L2_UNDER);L2_UNDER=null}}
 
 /* =========================================================
    6. TRANG CHỦ
@@ -299,7 +306,8 @@ function feed(){
     } else if(l.type==='made'){const x=prod(l.ref); if(!x) return '';
       txt=`Hoàn thành <span class="hl">${num(l.n)} × ${esc(x.name)}</span> ✨ mất khoảng ${dur(x.minutes*l.n)}.`;
       media=`<div class="m" onclick="openProduct('${x.id}')">${img(x.photo,x.emoji)}</div>`;
-      chips=x.recipe.map(r=>{const m=mat(r.m);return m?`<span class="pill">−${num(r.q*l.n)} ${esc(m.unit)} ${esc(m.name)}</span>`:''}).join('');
+      const own=new Set(variantsOf(x.id).flatMap(v=>Object.keys(v.swap||{}))); // nguyên liệu khác nhau theo màu: bài đăng không ghi màu nên không nêu
+      chips=x.recipe.filter(r=>!own.has(r.m)).map(r=>{const m=mat(r.m);return m?`<span class="pill">−${num(r.q*l.n)} ${esc(m.unit)} ${esc(m.name)}</span>`:''}).join('');
     } else if(l.type==='product'){const x=prod(l.ref); if(!x) return '';
       txt=`Thêm công thức mới: <span class="hl">${esc(x.name)}</span> · ${x.recipe.length} nguyên liệu · ${dur(x.minutes)}/sp`;
       media=`<div class="m" onclick="openProduct('${x.id}')">${img(x.photo,x.emoji)}</div>`;
@@ -424,6 +432,7 @@ function productPage(id){
       :`<div class="kv"><div><small>Giá bán</small><b>${money(p.price)}</b></div>${can('mat')?`<div><small>Làm được</small><b>${c} sp</b></div>`:''}</div>`}
     ${goodsSection(p)}
     ${can('mat')?`<div class="section-h" style="padding:20px 0 4px"><h3>Định mức cho 1 thành phẩm</h3></div>
+    ${can('goods')&&variantsOf(p.id).some(v=>v.name)?`<div class="sl-hint" style="margin:0 0 4px">Công thức chung. Màu/size nào dùng nguyên liệu khác thì bấm vào màu đó ở Tồn kho để chọn.</div>`:''}
     <div class="recipe">${p.recipe.length?p.recipe.map(r=>{const m=mat(r.m); if(!m) return ''; const ok=m.stock>=r.q-1e-9;
       return `<div class="rrow" onclick="openMaterial('${m.id}')"><span class="dot ${ok?'':'no'}"></span><span class="nm">${m.emoji} ${esc(m.name)}</span><span class="need">${num(r.q)} ${esc(m.unit)}</span><span class="have">kho: ${num(m.stock)}</span></div>`}).join(''):'<div style="color:var(--muted)">Chưa có nguyên liệu — bấm ✎ để thêm.</div>'}</div>
     <div style="font-size:12.5px;color:var(--muted);margin-top:6px">Kho nguyên liệu đủ làm thêm ${c} sp.</div>`:''}
@@ -567,8 +576,10 @@ let MAT_FOR=null;
 function newMaterialFor(sel){
   if(sel){ sel.value=sel.dataset.prev||''; } // giữ lựa chọn cũ cho tới khi lưu xong
   MAT_FOR=sel;
-  sheet2(`<h2>Nguyên liệu mới</h2><div class="lead">Lưu xong bạn quay lại thành phẩm, nguyên liệu này được chọn sẵn. Thông tin thành phẩm đã nhập vẫn giữ nguyên.</div>
-  ${materialFields(null,'saveMaterialInline(event)',`<button type="button" class="ghost" onclick="closeSheet2()">Quay lại thành phẩm</button>`)}`);
+  const base=sel?.dataset.base?mat(sel.dataset.base):null, back=base?'màu / size':'thành phẩm'; // base: đang chọn nguyên liệu riêng cho một màu/size
+  if(base){ L2_UNDER=$('#layer2'); L2_UNDER.remove(); }
+  sheet2(`<h2>Nguyên liệu mới</h2><div class="lead">Lưu xong bạn quay lại ${back}, nguyên liệu này được chọn sẵn. Thông tin ${back} đã nhập vẫn giữ nguyên.${base?` Giữ đơn vị <b>${esc(base.unit)}</b> để dùng thay ${esc(base.name)}.`:''}</div>
+  ${materialFields(base?{unit:base.unit,store:base.store,emoji:base.emoji}:null,'saveMaterialInline(event)',`<button type="button" class="ghost" onclick="closeSheet2()">Quay lại ${back}</button>`)}`);
   $('#layer2 [name=name]')?.focus();
 }
 async function saveMaterialInline(e){e.preventDefault();const form=e.target,body=materialBody(new FormData(form));
@@ -581,6 +592,12 @@ async function saveMaterialInline(e){e.preventDefault();const form=e.target,body
 }
 function useMaterial(id){
   const sel=MAT_FOR; MAT_FOR=null; closeSheet2();
+  if(sel?.dataset.base){ // ô chọn trong form màu/size
+    const b=mat(sel.dataset.base), m=mat(id);
+    document.querySelectorAll('#layer2 select[name=sw]').forEach(s=>{const v=s.value;s.innerHTML=swapOptions(s.dataset.base,v);s.value=v});
+    if(!sameUnit(b,m)) return toast(`${m.name} tính theo ${m.unit}, không thay được ${b.name} (${b.unit}).`);
+    sel.value=id; sel.dataset.prev=id; return;
+  }
   const rows=$('#rows'); if(!rows) return;
   rows.querySelectorAll('select[name=rm]').forEach(s=>{const v=s.value;s.innerHTML=matOptions(v);s.value=v;s.dataset.prev=v}); // thêm lựa chọn mới vào mọi hàng
   let row;
@@ -589,13 +606,17 @@ function useMaterial(id){
   $('#noMat')?.remove(); $('#addRow')?.style.removeProperty('display');
   row?.querySelector('[name=rq]')?.focus();
 }
-function delMaterial(id){const m=mat(id),used=S.products.filter(p=>p.recipe.some(r=>r.m===id));
-  if(!confirm(`Xóa "${m.name}"?`+(used.length?`\nNguyên liệu này sẽ bị gỡ khỏi công thức: ${used.map(p=>p.name).join(', ')}.`:''))) return;
+// Nơi đang dùng một nguyên liệu: công thức chung và các màu/size chọn riêng nguyên liệu này
+function usesOf(id){return S.products.flatMap(p=>{const r=p.recipe.find(r=>r.m===id);
+  return [...(r?[{p,q:r.q}]:[]), ...variantsOf(p.id).flatMap(v=>p.recipe.filter(r=>v.swap?.[r.m]===id).map(r=>({p,v,q:r.q})))]})}
+function delMaterial(id){const m=mat(id),all=usesOf(id),used=all.filter(u=>!u.v).map(u=>u.p),own=all.filter(u=>u.v);
+  if(!confirm(`Xóa "${m.name}"?`+(used.length?`\nNguyên liệu này sẽ bị gỡ khỏi công thức: ${used.map(p=>p.name).join(', ')}.`:'')
+    +(own.length?`\nCác màu/size này sẽ quay về công thức chung: ${own.map(u=>`${u.p.name} · ${vName(u.v)}`).join(', ')}.`:''))) return;
   act(()=>api('DELETE',`/api/materials/${id}`),'Đã xóa nguyên liệu').then(ok=>ok&&closeSheet());
 }
 function openMaterial(id){
   sheet(()=>{const m=mat(id); if(!m) return '<div class="empty">Nguyên liệu đã bị xóa.</div>'; const st=store(m.store);
-  const used=S.products.filter(p=>p.recipe.some(r=>r.m===id));
+  const used=usesOf(id);
   const hist=S.receipts.filter(r=>r.items.some(i=>i.m===id));
   return `<div style="display:flex;gap:14px;align-items:center"><div class="thumb" style="width:72px;height:72px;border-radius:18px">${img(m.photo,m.emoji,'sm')}</div>
     <div style="flex:1;min-width:0"><h2>${esc(m.name)}</h2><div class="lead" style="margin:0">${money(m.price)} / ${esc(m.unit)}</div></div>
@@ -604,7 +625,7 @@ function openMaterial(id){
     <div class="stepper"><button onclick="adj('${id}',-1)" aria-label="Bớt 1">${ic.minus(16)}</button><span style="font-size:12px;color:var(--muted)">±1</span><button onclick="adj('${id}',1)" aria-label="Thêm 1">${ic.plus(16)}</button></div></div>
   ${st?`<div class="note" style="display:flex;gap:10px;align-items:center">${ic.store(20)}<div style="flex:1"><b>${esc(st.name)}</b><div style="color:var(--muted)">${esc(st.address)}</div></div><a class="link-btn" target="_blank" rel="noopener" href="${esc(mapUrl(st))}">${ic.pin(15)}Bản đồ</a></div>`:''}
   <div class="section-h" style="padding:12px 0 4px"><h3>Dùng trong</h3></div>
-  ${used.length?used.map(p=>`<div class="rrow" onclick="U.sheet=null;openProduct('${p.id}')"><span>${p.emoji}</span><span class="nm">${esc(p.name)}</span><span class="need">${num(p.recipe.find(r=>r.m===id).q)} ${esc(m.unit)}/sp</span></div>`).join(''):'<div style="color:var(--muted);font-size:13.5px">Chưa dùng trong thành phẩm nào.</div>'}
+  ${used.length?used.map(({p,v,q})=>`<div class="rrow" onclick="U.sheet=null;openProduct('${p.id}')"><span>${p.emoji}</span><span class="nm">${esc(p.name)}${v?` · ${esc(vName(v))}`:''}</span><span class="need">${num(q)} ${esc(m.unit)}/sp</span></div>`).join(''):'<div style="color:var(--muted);font-size:13.5px">Chưa dùng trong thành phẩm nào.</div>'}
   <div class="section-h" style="padding:16px 0 4px"><h3>Lịch sử mua</h3></div>
   ${hist.length?hist.map(r=>{const i=r.items.find(i=>i.m===id);return `<div class="rrow" onclick="openReceipt('${r.id}')"><span>🧾</span><span class="nm">${new Date(r.date).toLocaleDateString('vi-VN')} · ${esc(store(r.store)?.name||'')}</span><span class="need">+${num(i.q)}</span></div>`}).join(''):'<div style="color:var(--muted);font-size:13.5px">Chưa có hóa đơn.</div>'}`})}
 function adj(id,d){const m=mat(id);m.stock=Math.max(0,m.stock+d);render();api('POST',`/api/materials/${id}/adjust`,{delta:d}).catch(async e=>{toast(e.message);await refresh();render()})}
@@ -639,9 +660,9 @@ async function saveProduct(e,id){e.preventDefault();const form=e.target,fd=new F
     category:fd.get('category')||'',style:fd.get('style')||'',keywords:fd.get('keywords')||'',descr:fd.get('descr')||'',...(can('revenue')?{pack:fd.get('pack')||0}:{}),
     ...(can('mat')?{recipe:ms.map((m,i)=>({m,q:+qs[i]})).filter(r=>r.m&&r.m!==NEW_MAT)}:{})};
   await submitting(form,async()=>{
-    let newId=id;
-    const ok=await act(async()=>{const r=id?await api('PUT',`/api/products/${id}`,body):await api('POST','/api/products',body);newId=r.id},'Đã lưu thành phẩm');
-    if(ok){U.sheet=null;openProduct(newId)}
+    let newId=id, recheck=[];
+    const ok=await act(async()=>{const r=id?await api('PUT',`/api/products/${id}`,body):await api('POST','/api/products',body);newId=r.id;recheck=r.recheck||[]},'Đã lưu thành phẩm');
+    if(ok){U.sheet=null;openProduct(newId); if(recheck.length) toast(`Công thức chung đã đổi. Chọn lại nguyên liệu riêng cho: ${recheck.join(', ')}.`)}
   });
 }
 function delProduct(id){if(!confirm('Xóa thành phẩm này? Lịch sử làm món này sẽ không còn hiện trên bảng tin.'))return;
@@ -760,17 +781,17 @@ function suggest(days, perDayMin, goal){
     let best=null,bs=-1;
     for(const i of info){
       if(!bins.some(b=>b>=i.p.minutes)) continue;
-      if(!i.p.recipe.every(r=>stock[r.m]>=r.q-1e-9)) continue;
-      const s=i.score*Math.pow(.78,count[i.p.id]||0); if(s>bs){bs=s;best=i}
+      const rec=recipesOf(i.p).find(x=>x.every(r=>stock[r.m]>=r.q-1e-9)); if(!rec) continue; // màu/size đầu tiên còn đủ nguyên liệu
+      const s=i.score*Math.pow(.78,count[i.p.id]||0); if(s>bs){bs=s;best=i;best.rec=rec}
     }
     if(!best) break;
     const d=bins.findIndex(b=>b>=best.p.minutes); bins[d]-=best.p.minutes;
     sched[d][best.p.id]=(sched[d][best.p.id]||0)+1; count[best.p.id]=(count[best.p.id]||0)+1;
-    best.p.recipe.forEach(r=>stock[r.m]-=r.q);
+    best.rec.forEach(r=>stock[r.m]-=r.q);
   }
   const items=info.filter(i=>count[i.p.id]).map(i=>({...i,n:count[i.p.id]})).sort((a,b)=>b.n*b.p.minutes-a.n*a.p.minutes);
   const used=S.materials.map(m=>({m,used:m.stock-stock[m.id],after:stock[m.id]})).filter(x=>x.used>1e-9);
-  const blocked=info.filter(i=>!count[i.p.id]).map(i=>({...i,missing:i.p.recipe.map(r=>({m:mat(r.m),need:r.q-(mat(r.m)?.stock||0)})).filter(x=>x.m&&x.need>1e-9)}));
+  const blocked=info.filter(i=>!count[i.p.id]).map(i=>({...i,missing:recipesOf(i.p)[0].map(r=>({m:mat(r.m),need:r.q-(mat(r.m)?.stock||0)})).filter(x=>x.m&&x.need>1e-9)}));
   return {items,sched,bins,used,blocked,H,info,usedMin:days*perDayMin-bins.reduce((a,b)=>a+b,0)};
 }
 function dayLabel(i){const d=new Date();d.setDate(d.getDate()+i);return {n:d.getDate(),w:i===0?'Hôm nay':d.toLocaleDateString('vi-VN',{weekday:'short'})}}
@@ -850,8 +871,11 @@ function planCard(){const P=S.plan; if(!P) return '';
       ${ok?`<span style="color:var(--ink)">${ic.check(18)}</span>`:`<button class="mini-btn" onclick="doneOne(this,${di},${ii})">Xong 1</button>`}</div>`}).join('')}`}
   </div>`}
 function cancelPlan(){if(confirm('Hủy kế hoạch hiện tại?'))act(()=>api('PUT','/api/plan',{plan:null}),'Đã hủy kế hoạch')}
-async function doneOne(btn,di,ii){btn.disabled=true;const p=prod(S.plan.days[di][ii].p);
-  if(!await act(()=>api('POST','/api/plan/done',{day:di,idx:ii}),'Đã trừ kho · '+p.name)) btn.disabled=false}
+async function doneOne(btn,di,ii,v){const p=prod(S.plan.days[di][ii].p), vs=variantsOf(p.id);
+  if(!v&&vs.length>1) return sheet2(`<h2>Vừa làm màu / size nào?</h2><div class="lead">${esc(p.name)} · app cộng kho và trừ nguyên liệu theo đúng màu bạn chọn.</div>
+    ${vs.map(x=>`<button class="opt" onclick="doneOne(this,${di},${ii},'${x.id}')"><span style="flex:1;min-width:0"><b>${esc(vName(x))}</b>${can('mat')?`<small>${matNames(p,x)}</small>`:''}</span></button>`).join('')}`);
+  btn.disabled=true;
+  if(await act(()=>api('POST','/api/plan/done',{day:di,idx:ii,v}),'Đã trừ kho · '+p.name)) closeSheet2(); else btn.disabled=false}
 
 /* =========================================================
    12. NHÓM & ĐĂNG NHẬP

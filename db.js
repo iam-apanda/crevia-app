@@ -271,8 +271,9 @@ function openStore(sql, images) {
       const f = await productFields(db, { emoji: old.emoji, category: old.category, style: old.style, keywords: old.keywords, descr: old.descr, pack: old.pack, ...b });
       await db.query('UPDATE products SET name=?,emoji=?,minutes=?,price=?,photo=?,category=?,style=?,keywords=?,descr=?,pack=? WHERE id=?',
         [f.name, f.emoji, f.minutes, f.price, await storeImage(b.photo, old.photo, junk), f.category, f.style, f.keywords, f.descr, f.pack, id]);
-      if (b.recipe !== undefined) await writeRecipe(db, id, f.recipe); // không gửi công thức = giữ nguyên
-      return { id };
+      if (b.recipe === undefined) return { id }; // không gửi công thức = giữ nguyên
+      await writeRecipe(db, id, f.recipe);
+      return { id, recheck: await sales.pruneSwaps(db, id) };
     });
     const deleteProduct = id => write(async (db, junk) => {
       const [old] = await db.query('DELETE FROM products WHERE id=? RETURNING photo', [id]); if (!old) throw notFound('thành phẩm');
@@ -285,11 +286,7 @@ function openStore(sql, images) {
       if (!Number.isInteger(n) || n < 1 || n > 10000) throw bad('Số lượng làm không hợp lệ');
       const pr = await one(db, 'SELECT stopped FROM products WHERE id=?', [id]); if (!pr) throw notFound('thành phẩm');
       if (pr.stopped) throw bad('Món này đã dừng sản xuất. Bấm "Làm lại món này" nếu muốn làm tiếp.');
-      const rec = await db.query('SELECT r.qty, m.id, m.name, m.unit, m.stock FROM recipe_items r JOIN materials m ON m.id=r.material_id WHERE r.product_id=? FOR UPDATE OF m', [id]);
-      if (!rec.length) throw bad('Thành phẩm chưa có công thức nguyên liệu');
-      const short = rec.filter(r => r.stock + 1e-9 < r.qty * n);
-      if (short.length) throw bad('Không đủ: ' + short.map(r => `${r.name} (cần ${round(r.qty * n)} ${r.unit}, còn ${r.stock})`).join(', '));
-      for (const r of rec) await db.query('UPDATE materials SET stock=? WHERE id=?', [Math.max(0, round(r.stock - r.qty * n)), r.id]);
+      await sales.takeForBatch(db, id, alloc); // mỗi màu/size trừ đúng nguyên liệu của màu đó
       await sales.addGoods(db, id, alloc);
       // gộp vào bài đăng gần nhất nếu cùng người, cùng món trong 6 giờ
       const last = await one(db, 'SELECT * FROM logs ORDER BY ts DESC LIMIT 1');
@@ -360,12 +357,12 @@ function openStore(sql, images) {
       }
       await setSetting(db, 'plan', { created: Date.now(), goal: str(plan.goal, 'mục tiêu', { max: 20 }), hours: numv(plan.hours, 'số giờ'), days });
     });
-    const planDone = (day, idx) => write(async db => {
+    const planDone = (day, idx, v) => write(async db => {
       await db.query("SELECT 1 FROM settings WHERE key='plan' FOR UPDATE");
       const plan = await getSetting(db, 'plan', null); const x = plan?.days?.[day]?.[idx];
       if (!x) throw notFound('mục trong kế hoạch');
       if (x.done >= x.n) throw bad('Mục này đã xong');
-      await makeInTx(db, x.p, 1); x.done++; await setSetting(db, 'plan', plan);
+      await makeInTx(db, x.p, 1, [{ v: v ? String(v) : null, n: 1 }]); x.done++; await setSetting(db, 'plan', plan);
     });
 
     /* ---------- dữ liệu mẫu (chỉ khi kho trống) ---------- */
@@ -424,7 +421,7 @@ function openStore(sql, images) {
 
     return { state, updateProfile, updateStore, deleteStore, createMaterial, updateMaterial, deleteMaterial, adjustMaterial, importMaterials,
       createProduct, updateProduct, deleteProduct, makeProduct, createReceipt, deleteReceipt, toggleLike, setPlan, planDone, seed, exportAll,
-      createStore: b => write(db => createStore(db, b)), ...sales, salesState: undefined, addGoods: undefined, parseAlloc: undefined, finance };
+      createStore: b => write(db => createStore(db, b)), ...sales, salesState: undefined, addGoods: undefined, takeForBatch: undefined, pruneSwaps: undefined, parseAlloc: undefined, finance };
   }
 
   const profile = async () => ({ ...DEFAULT_PROFILE, ...await getSetting(sql, 'profile', {}) });

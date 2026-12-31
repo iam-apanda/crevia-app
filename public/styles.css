@@ -527,7 +527,9 @@ html.fest-tet body{background:var(--p2)}
 .sl-vlist{border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .sl-vrow{display:flex;gap:8px;align-items:center;width:100%;padding:12px 14px;border-bottom:1px solid var(--line);text-align:left}
 .sl-vrow:last-child{border-bottom:0}
-.sl-vrow .nm{flex:1;font-weight:500}
+.sl-vrow .nm{flex:1;font-weight:500;min-width:0}
+.sl-vrow .nm small{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
+.link-btn.sl-swap{font-size:12.5px;padding:6px 12px 6px 0}
 .sl-vrow b{font-size:16px;min-width:28px;text-align:right}
 .sl-sell{border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.45;resize:vertical}
 .sl-moves div{display:flex;gap:8px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
