@@ -86,10 +86,23 @@ function openMove(){
   <form onsubmit="saveMove(event)">
     <div class="f"><label>Chuyển tới</label></div>${kindFields({kind:k==='main'?'acc':k})}
     <label style="font-size:12.5px;font-weight:600;color:var(--muted)">Nguyên liệu</label>
-    ${Object.entries(KIND_L).map(([x,l])=>{const ms=S.materials.filter(m=>kindOf(m)===x); return ms.length?`<div class="mv-h">${l}</div>${ms.map(m=>`<label class="chk mv-r"><input type="checkbox" name="ids" value="${m.id}"><span>${m.emoji} ${esc(m.name)}${grp(m.group)?` <small>${esc(grp(m.group).name)}</small>`:''}</span></label>`).join('')}`:''}).join('')}
-    <button class="primary" style="margin-top:12px">${ic.check(18)} Chuyển</button>
+    <div class="search mv-search">${ic.search(18)}<input type="search" id="mvQ" enterkeyhint="search" placeholder="Tìm nguyên liệu, nhóm, nơi mua…" aria-label="Tìm nguyên liệu" oninput="mvFilter()"></div>
+    <div class="mv-tools"><span id="mvShown"></span><a class="link-btn" onclick="mvPick(true)">Chọn hết các dòng đang hiện</a><a class="link-btn" onclick="mvPick(false)">Bỏ chọn</a></div>
+    <div id="mvList">${Object.entries(KIND_L).map(([x,l])=>{const ms=S.materials.filter(m=>kindOf(m)===x); return ms.length?`<div class="mv-sec"><div class="mv-h">${l}</div>${ms.map(m=>`<label class="chk mv-r" data-q="${esc(fold([m.name,m.unit,grp(m.group)?.name,store(m.store)?.name,l].join(' ')))}"><input type="checkbox" name="ids" value="${m.id}" onchange="mvCount()"><span>${m.emoji} ${esc(m.name)}${grp(m.group)?` <small>${esc(grp(m.group).name)}</small>`:''}</span></label>`).join('')}</div>`:''}).join('')}</div>
+    <div class="mv-empty empty" style="display:none">Không tìm thấy nguyên liệu nào.</div>
+    <div class="mv-foot"><button class="primary" id="mvGo">${ic.check(18)} Chuyển</button></div>
   </form>`);
 }
+// Lọc bằng cách ẩn dòng (không vẽ lại) nên các ô đã tick vẫn giữ nguyên khi đổi từ khóa
+function mvFilter(){
+  const ws=fold($('#mvQ').value).trim().split(/\s+/).filter(Boolean); let n=0;
+  document.querySelectorAll('#mvList .mv-r').forEach(r=>{const ok=ws.every(w=>r.dataset.q.includes(w)); r.style.display=ok?'':'none'; n+=ok});
+  document.querySelectorAll('#mvList .mv-sec').forEach(s=>s.style.display=[...s.querySelectorAll('.mv-r')].some(r=>r.style.display!=='none')?'':'none');
+  document.querySelector('.mv-empty').style.display=n?'none':'';
+  $('#mvShown').textContent=ws.length?`${n} kết quả`:'';
+}
+function mvPick(on){document.querySelectorAll('#mvList .mv-r').forEach(r=>{if(r.style.display!=='none') r.querySelector('input').checked=on}); mvCount()}
+function mvCount(){const n=document.querySelectorAll('#mvList input:checked').length; $('#mvGo').innerHTML=`${ic.check(18)} ${n?`Chuyển ${n} nguyên liệu`:'Chuyển'}`}
 async function saveMove(e){e.preventDefault();const form=e.target,fd=new FormData(form),ids=fd.getAll('ids');
   if(!ids.length) return toast('Chọn ít nhất 1 nguyên liệu');
   const b={ids,...kindBody(fd)};
