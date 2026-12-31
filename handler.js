@@ -54,7 +54,7 @@ async function createApp(opts = {}) {
       s.orders = s.orders.map(o => ({ ...o, ship_fee: null, items: o.items.map(i => ({ ...i, cost: null })) }));
     }
     if (!perms.mat) { s.materials = []; s.receipts = []; s.stores = []; s.variants = s.variants.map(v => ({ ...v, swap: {} })); }
-    if (!perms.revenue) { s.pricing = null; s.fixedMonthly = null; s.products = s.products.map(p => ({ ...p, pack: null, cost: null })); s.variants = s.variants.map(v => ({ ...v, cost: null })); }
+    if (!perms.revenue) { s.pricing = null; s.fixedMonthly = null; s.matGroups = s.matGroups.map(g => ({ ...g, rate: null })); s.products = s.products.map(p => ({ ...p, pack: null, cost: null, costParts: null })); s.variants = s.variants.map(v => ({ ...v, cost: null })); }
     if (!perms.goods) { s.variants = s.variants.map(v => ({ ...v, stock: null })); s.moves = []; s.sold = {}; }
     return s;
   }
@@ -113,6 +113,10 @@ async function createApp(opts = {}) {
     ['DELETE', '/api/stores/:id', (p, b, ctx, st) => { needMat(ctx); return st.deleteStore(p.id); }],
 
     ['POST', '/api/materials', (p, b, ctx, st) => { needMat(ctx); return st.createMaterial(b); }],
+    ['POST', '/api/mat-groups', (p, b, ctx, st) => { needMat(ctx); needRevenue(ctx); return st.createGroup(b); }],
+    ['PUT', '/api/mat-groups/:id', (p, b, ctx, st) => { needMat(ctx); needRevenue(ctx); return st.updateGroup(p.id, b); }],
+    ['DELETE', '/api/mat-groups/:id', (p, b, ctx, st) => { needMat(ctx); return st.deleteGroup(p.id); }],
+    ['POST', '/api/materials/move', (p, b, ctx, st) => { needMat(ctx); return st.moveMaterials(b); }],
     ['POST', '/api/materials/import', (p, b, ctx, st) => { needMat(ctx); return st.importMaterials(b.rows); }],
     ['PUT', '/api/materials/:id', (p, b, ctx, st) => { needMat(ctx); return st.updateMaterial(p.id, b); }],
     ['DELETE', '/api/materials/:id', (p, b, ctx, st) => { needMat(ctx); return st.deleteMaterial(p.id); }],

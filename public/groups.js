@@ -1,0 +1,122 @@
+/* =========================================================
+   NHÓM KHO: Nguyên liệu chính · Phụ liệu · Thiết bị
+   - Phụ liệu chia nhóm con (Phụ liệu may…), mỗi nhóm có % tính trên tiền nguyên liệu chính của món.
+   - Thiết bị chia nhóm con (Máy may, Khuôn…), mỗi nhóm có tiền khấu hao cố định mỗi sản phẩm.
+   - Thành phẩm tick nhóm phụ liệu / thiết bị nó dùng; máy chủ cộng vào giá vốn.
+   ========================================================= */
+const KIND_L = {main:'Nguyên liệu chính', acc:'Phụ liệu', equip:'Thiết bị'};
+const KIND_HINT = {
+  main:'Nhập số chính xác trong công thức thành phẩm, làm xong tự trừ kho.',
+  acc:'Không ghi trong công thức. Mỗi nhóm có % tính trên tiền nguyên liệu chính của món. Không tự trừ kho: dùng hết thì bấm − ở nguyên liệu.',
+  equip:'Không trừ kho. Mỗi nhóm có tiền khấu hao cố định mỗi sản phẩm, cộng vào giá vốn của món có tick nhóm đó.',
+};
+const grp = id => (S.matGroups||[]).find(g=>g.id===id);
+const groupsOf = k => (S.matGroups||[]).filter(g=>g.kind===k);
+const kindOf = m => m.kind||'main';
+const rateTxt = g => g.rate==null ? '' : g.kind==='acc' ? `${num(g.rate)}%` : `${money(g.rate)}/sp`;
+
+// Tab loại trong kho nguyên liệu
+function mkSeg(){
+  const k=U.mk||'main', n=x=>S.materials.filter(m=>kindOf(m)===x).length;
+  return `<div class="mk-seg" role="tablist">${Object.entries(KIND_L).map(([x,l])=>`<button role="tab" aria-selected="${k===x}" class="${k===x?'on':''}" onclick="U.mk='${x}';render()">${l}<small>${n(x)}</small></button>`).join('')}</div>
+  <div class="mk-bar"><span>${KIND_HINT[k]}</span>
+    <span class="mk-act">${k!=='main'?`<a class="link-btn" onclick="openGroups('${k}')">Nhóm & ${k==='acc'?'%':'khấu hao'}</a>`:''}${S.materials.length?`<a class="link-btn" onclick="openMove()">Chuyển nhóm</a>`:''}</span></div>`;
+}
+// Danh sách phụ liệu / thiết bị chia theo nhóm con
+function groupedRows(list, row){
+  const k=U.mk, gs=groupsOf(k), out=[];
+  for(const g of gs){ const ms=list.filter(m=>m.group===g.id); if(!ms.length) continue;
+    out.push(`<div class="grp mk-grp"><span>${esc(g.name)}</span>${rateTxt(g)?`<b>${rateTxt(g)}</b>`:''}</div><div class="dlist">${ms.map(row).join('')}</div>`); }
+  const none=list.filter(m=>!grp(m.group));
+  if(none.length) out.push(`<div class="grp mk-grp"><span>Chưa có nhóm</span><a class="link-btn" onclick="openMove()">Xếp nhóm</a></div><div class="dlist">${none.map(row).join('')}</div>`);
+  return out.join('');
+}
+
+/* --- quản lý nhóm --- */
+function openGroups(k){
+  sheet(()=>{const gs=groupsOf(k);
+  return `<h2>Nhóm ${KIND_L[k].toLowerCase()}</h2><div class="lead">${k==='acc'
+    ?'Mỗi nhóm có <b>% phụ liệu</b>: món có tick nhóm này được cộng thêm % đó trên tiền nguyên liệu chính. VD nguyên liệu chính 80.000đ, Phụ liệu may 5% → cộng 4.000đ.'
+    :'Mỗi nhóm có <b>khấu hao mỗi sản phẩm</b>: món có tick nhóm này được cộng số tiền đó vào giá vốn. VD Máy may 2.000đ/sp.<br><b>Lưu ý:</b> nếu tiền mua máy đã nhập ở Chi phí cố định hằng tháng thì để khấu hao 0đ, tránh tính 2 lần.'}</div>
+  ${gs.length?gs.map(g=>{const n=S.materials.filter(m=>m.group===g.id).length, u=S.products.filter(p=>(p.groups||[]).includes(g.id)).length;
+    return `<button class="opt" onclick="openGroupForm('${k}','${g.id}')"><span class="oi">${k==='acc'?ic.box(22):ic.clock(22)}</span><span style="flex:1;min-width:0"><b>${esc(g.name)}</b><small>${n} ${k==='acc'?'phụ liệu':'thiết bị'} · ${u} thành phẩm dùng</small></span><b class="mk-rate">${rateTxt(g)}</b></button>`}).join('')
+    :`<div class="note">Chưa có nhóm nào. ${k==='acc'?'VD: Phụ liệu may, Phụ liệu trang sức.':'VD: Máy may, Dụng cụ trang sức, Dụng cụ cắt, Khuôn.'}</div>`}
+  ${can('revenue')?`<button class="primary" onclick="openGroupForm('${k}')">${ic.plus(18)} Thêm nhóm</button>`:'<div class="sl-hint">Cần quyền xem giá vốn để thêm hoặc sửa nhóm.</div>'}`});
+}
+function openGroupForm(k,id){
+  if(!can('revenue')) return toast('Cần quyền xem giá vốn để sửa nhóm');
+  sheet(()=>{const g=id?grp(id):null;
+  return `<h2>${g?'Sửa':'Thêm'} nhóm ${KIND_L[k].toLowerCase()}</h2><div class="lead">${KIND_HINT[k]}</div>
+  <form onsubmit="saveGroup(event,'${k}','${id||''}')">
+    <div class="f"><label>Tên nhóm</label><input class="in" name="name" required maxlength="60" value="${esc(g?.name||'')}" placeholder="${k==='acc'?'VD: Phụ liệu may':'VD: Máy may'}"></div>
+    <div class="f"><label>${k==='acc'?'% phụ liệu (trên tiền nguyên liệu chính)':'Khấu hao mỗi sản phẩm (đ)'}</label><input class="in" name="rate" type="number" min="0" ${k==='acc'?'max="100"':''} step="any" required value="${g?.rate??''}" placeholder="${k==='acc'?'VD: 5':'VD: 2000'}"></div>
+    <button class="primary">${ic.check(18)} Lưu nhóm</button>
+    <button type="button" class="ghost" onclick="openGroups('${k}')">Quay lại</button>
+    ${g?`<button type="button" class="del" onclick="delGroup('${k}','${g.id}')">Xóa nhóm</button>`:''}
+  </form>`});
+}
+async function saveGroup(e,k,id){e.preventDefault();const form=e.target,b={...Object.fromEntries(new FormData(form)),kind:k};
+  await submitting(form,async()=>{ if(await act(()=>id?api('PUT',`/api/mat-groups/${id}`,b):api('POST','/api/mat-groups',b),'Đã lưu nhóm · giá vốn đã tính lại')) openGroups(k); });
+}
+function delGroup(k,id){const g=grp(id);
+  if(!confirm(`Xóa nhóm "${g.name}"? ${k==='acc'?'Phụ liệu':'Thiết bị'} trong nhóm vẫn giữ, chỉ chuyển sang "Chưa có nhóm". Thành phẩm có tick nhóm này sẽ không còn cộng ${k==='acc'?'% phụ liệu':'khấu hao'} của nhóm.`)) return;
+  act(()=>api('DELETE',`/api/mat-groups/${id}`),'Đã xóa nhóm').then(ok=>ok&&openGroups(k));
+}
+
+/* --- chọn loại + nhóm (form nguyên liệu và form chuyển nhóm) --- */
+function groupOpts(k,sel){return `<option value="">Chưa có nhóm</option>${groupsOf(k).map(g=>`<option value="${g.id}" ${g.id===sel?'selected':''}>${esc(g.name)}${rateTxt(g)?` · ${rateTxt(g)}`:''}</option>`).join('')}${can('revenue')?'<option value="__new">＋ Nhóm mới…</option>':''}`}
+function kindFields(m){const k=m?kindOf(m):(U.view==='stock'&&U.mk)||'main';
+  return `<div class="f kind-f"><label>Loại</label><select class="in" name="kind" onchange="kindChange(this)">${Object.entries(KIND_L).map(([x,l])=>`<option value="${x}" ${x===k?'selected':''}>${l}</option>`).join('')}</select>
+    <div class="sl-hint kind-hint">${KIND_HINT[k]}</div></div>
+  <div class="f grp-f" ${k==='main'?'style="display:none"':''}><label>Nhóm</label><select class="in" name="group" onchange="this.closest('form').querySelector('.newgrp').style.display=this.value==='__new'?'grid':'none'">${k==='main'?'':groupOpts(k,m?.group)}</select>
+    <div class="f2 newgrp" style="display:none;margin:8px 0 0"><input class="in" name="gname" maxlength="60" placeholder="Tên nhóm mới"><input class="in" name="grate" type="number" min="0" step="any" placeholder="${k==='acc'?'% phụ liệu':'đ khấu hao/sp'}"></div></div>`}
+function kindChange(sel){const f=sel.closest('form'), k=sel.value;
+  f.querySelector('.kind-hint').textContent=KIND_HINT[k];
+  f.querySelector('.grp-f').style.display=k==='main'?'none':'';
+  f.querySelector('[name=group]').innerHTML=k==='main'?'':groupOpts(k);
+  f.querySelector('.newgrp').style.display='none';
+  const r=f.querySelector('[name=grate]'); if(r) r.placeholder=k==='acc'?'% phụ liệu':'đ khấu hao/sp';
+}
+const kindBody = fd => ({kind:fd.get('kind')||'main', group:fd.get('group')||'', newGroup:{name:fd.get('gname')||'', rate:fd.get('grate')||0}});
+
+/* --- chuyển nhiều nguyên liệu sang loại / nhóm khác --- */
+function openMove(){
+  const k=U.mk||'main';
+  sheet(()=>`<h2>Chuyển nhóm</h2><div class="lead">Chọn các nguyên liệu, rồi chọn loại và nhóm muốn chuyển tới.</div>
+  <form onsubmit="saveMove(event)">
+    <div class="f"><label>Chuyển tới</label></div>${kindFields({kind:k==='main'?'acc':k})}
+    <label style="font-size:12.5px;font-weight:600;color:var(--muted)">Nguyên liệu</label>
+    ${Object.entries(KIND_L).map(([x,l])=>{const ms=S.materials.filter(m=>kindOf(m)===x); return ms.length?`<div class="mv-h">${l}</div>${ms.map(m=>`<label class="chk mv-r"><input type="checkbox" name="ids" value="${m.id}"><span>${m.emoji} ${esc(m.name)}${grp(m.group)?` <small>${esc(grp(m.group).name)}</small>`:''}</span></label>`).join('')}`:''}).join('')}
+    <button class="primary" style="margin-top:12px">${ic.check(18)} Chuyển</button>
+  </form>`);
+}
+async function saveMove(e){e.preventDefault();const form=e.target,fd=new FormData(form),ids=fd.getAll('ids');
+  if(!ids.length) return toast('Chọn ít nhất 1 nguyên liệu');
+  const b={ids,...kindBody(fd)};
+  await submitting(form,async()=>{ if(await act(()=>api('POST','/api/materials/move',b),`Đã chuyển ${ids.length} nguyên liệu`)){ U.mk=b.kind; closeSheet(); } });
+}
+
+/* --- thành phẩm: tick nhóm phụ liệu / thiết bị --- */
+function productGroupFields(p){
+  const sel=new Set(p?.groups||[]), box=k=>{const gs=groupsOf(k);
+    return `<div class="f"><label>Nhóm ${KIND_L[k].toLowerCase()} món này dùng</label>${gs.length?`<div class="pg-list">${gs.map(g=>`<label class="chk"><input type="checkbox" name="pg" value="${g.id}" ${sel.has(g.id)?'checked':''}><span>${esc(g.name)}${rateTxt(g)?` <small>${rateTxt(g)}</small>`:''}</span></label>`).join('')}</div>`
+      :`<div class="sl-hint" style="margin:0">Chưa có nhóm ${KIND_L[k].toLowerCase()}. Tạo ở Kho → ${KIND_L[k]} → Nhóm.</div>`}</div>`};
+  return box('acc')+box('equip');
+}
+// Nguyên liệu không phải "chính" đang nằm trong công thức (phụ liệu đã tính theo %, thiết bị tính khấu hao)
+function recipeExtraNote(p){
+  const xs=(p?.recipe||[]).map(r=>mat(r.m)).filter(m=>m&&kindOf(m)!=='main'); if(!xs.length) return '';
+  return `<div class="note" id="rxNote">${xs.map(m=>`<b>${esc(m.name)}</b>`).join(', ')} là ${xs.every(m=>kindOf(m)==='acc')?'phụ liệu':'phụ liệu / thiết bị'}, đã được tính theo nhóm. Nên bỏ khỏi công thức để không tính 2 lần.
+    <a class="link-btn" style="display:inline" onclick="dropExtras()">Bỏ khỏi công thức</a></div>`;
+}
+function dropExtras(){document.querySelectorAll('#rows select[name=rm]').forEach(s=>{const m=mat(s.value); if(m&&kindOf(m)!=='main') s.closest('.rr').remove()}); $('#rxNote')?.remove(); toast('Đã bỏ. Bấm Lưu thành phẩm để lưu lại.')}
+
+/* --- trang thành phẩm: chi tiết giá vốn --- */
+function costBreakdown(p){
+  const c=p.costParts; if(!c) return '';
+  const gs=(p.groups||[]).map(grp).filter(Boolean), acc=gs.filter(g=>g.kind==='acc'), eq=gs.filter(g=>g.kind==='equip');
+  const rows=[['Nguyên liệu chính',c.main], ...(c.other?[['Phụ liệu / thiết bị ghi trong công thức',c.other]]:[]),
+    ...(acc.length?[[`Phụ liệu (${acc.map(g=>`${esc(g.name)} ${rateTxt(g)}`).join(', ')})`,c.acc]]:[]),
+    ...(eq.length?[[`Khấu hao (${eq.map(g=>esc(g.name)).join(', ')})`,c.equip]]:[]), ...(p.pack?[['Bao bì',p.pack]]:[])];
+  return `<div class="cost-bd">${rows.map(([l,v])=>`<div><span>${l}</span><b>${money(v)}</b></div>`).join('')}</div>`;
+}
