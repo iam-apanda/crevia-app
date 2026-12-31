@@ -86,13 +86,19 @@ function vGoods(){
   ${!can('goods')?`<div class="note" style="margin:12px 16px">Chủ xưởng chưa bật quyền xem tồn kho thành phẩm cho bạn. Bạn vẫn xem công thức và ghi nhận làm xong được.</div>`:''}
   ${restockCard()}
   ${S.plan?planCard():ps.length&&can('mat')?`<button class="plan-cta" onclick="openPlanner()"><div><b>Lên kế hoạch làm đồ</b><small>Gợi ý món theo kho còn lại, thời gian rảnh<br>và những món bạn hay làm</small></div><span class="go">${ic.arrow(20)}</span></button>`:''}
-  ${ps.length?`<div class="sl-list">${[...ps.filter(making),...ps.filter(p=>p.stopped)].map((p,i,arr)=>{const f=pace(p), vs=variantsOf(p.id), c=can('mat')&&making(p)?canMake(p):null;
+  ${ps.length?`${searchBar('goods','Tìm tên món, màu/size, dòng hàng…','goodsList','goodsRows')}<div id="goodsList">${goodsRows()}</div>`
+  +`<div class="imp-row">${impLink('products','Nhập thành phẩm từ file CSV')}${impLink('goods','Nhập hàng có sẵn từ file CSV')}</div>`
+  :`<div class="imp-row">${impLink('products','Nhập thành phẩm từ file CSV')}</div><div class="empty">Chưa có thành phẩm nào.<br>Tạo công thức: nguyên liệu cần cho 1 sản phẩm + thời gian làm.<br><br><button class="ghost" style="width:auto;padding:10px 18px" onclick="openProductForm()">+ Tạo thành phẩm</button></div>`}`;
+}
+
+function goodsRows(){
+  const q=qOf('goods'), ps=S.products.filter(p=>hit(q,p.name,p.category,p.style,p.keywords,variantsOf(p.id).map(v=>v.name)));
+  if(q&&!ps.length) return noHit(q);
+  return `<div class="sl-list">${[...ps.filter(making),...ps.filter(p=>p.stopped)].map((p,i,arr)=>{const f=pace(p), vs=variantsOf(p.id), c=can('mat')&&making(p)?canMake(p):null;
     return `${p.stopped&&!arr[i-1]?.stopped?'<div class="grp sl-stopgrp">Đã dừng sản xuất</div>':''}<button class="sl-prow ${p.stopped?'stopped':''}" onclick="openProduct('${p.id}')"><div class="sl-pimg">${img(p.photo,p.emoji)}</div>
       <div class="sl-pmain"><b>${esc(p.name)}</b><small>${money(p.price)}${vs.filter(v=>v.name).length?` · ${vs.filter(v=>v.name).length} màu/size`:''}${c!==null?` · làm được ${c}`:''}</small>
         ${can('goods')&&vs.some(v=>v.name)?`<div class="sl-vdots">${vs.filter(v=>v.name).map(v=>`<span class="${freeOf(v)<=1?'lo':''}">${esc(v.name)} ${freeOf(v)}</span>`).join('')}</div>`:''}</div>
-      ${can('goods')?`<div class="sl-pstock"><b class="${f.days<14?'warn':''}">${f.stock}</b><small>${f.days===Infinity?'chưa bán':f.days<30?`đủ ~${f.days} ngày`:'đủ > 1 tháng'}</small></div>`:''}</button>`}).join('')}</div>`
-  +`<div class="imp-row">${impLink('products','Nhập thành phẩm từ file CSV')}${impLink('goods','Nhập hàng có sẵn từ file CSV')}</div>`
-  :`<div class="imp-row">${impLink('products','Nhập thành phẩm từ file CSV')}</div><div class="empty">Chưa có thành phẩm nào.<br>Tạo công thức: nguyên liệu cần cho 1 sản phẩm + thời gian làm.<br><br><button class="ghost" style="width:auto;padding:10px 18px" onclick="openProductForm()">+ Tạo thành phẩm</button></div>`}`;
+      ${can('goods')?`<div class="sl-pstock"><b class="${f.days<14?'warn':''}">${f.stock}</b><small>${f.days===Infinity?'chưa bán':f.days<30?`đủ ~${f.days} ngày`:'đủ > 1 tháng'}</small></div>`:''}</button>`}).join('')}</div>`;
 }
 
 /* ---------------- trang thành phẩm: tồn theo màu, lô, kiểm kho, đăng bán ---------------- */
@@ -208,7 +214,6 @@ function vSales(){
   const gotToday=os.flatMap(o=>o.payments).filter(p=>new Date(p.ts).toDateString()===today).reduce((t,p)=>t+p.amount,0);
   const owed=os.filter(o=>o.status!=='huy').reduce((t,o)=>t+owedOf(o),0), ship=os.filter(o=>o.status==='da').length;
   const F=[['all','Tất cả'],['cho','Chờ tiền'],['lam','Đang làm'],['da','Cần gửi'],['gui','Đã gửi']].concat(os.some(o=>o.status==='huy')?[['huy','Đã hủy']]:[]);
-  const shown=os.filter(o=>SL.filter==='all'?o.status!=='huy':o.status===SL.filter);
   const dn=dueCount();
   const bar=topbar('Bán hàng', `<button class="icon-btn bell" onclick="openDue()" aria-label="Nhắc giao hàng">${icBell(20)}${dn?`<i>${dn}</i>`:''}</button>${isOwner()?`<button class="icon-btn" onclick="openPaymentForm()" aria-label="Mã QR nhận tiền">${icQr(20)}</button>`:''}`)+salesTabs();
   if(SL.tab==='pl'&&can('reports')) return bar+vPL();
@@ -218,9 +223,19 @@ function vSales(){
     <button onclick="SL.filter='da';render()"><small>Cần gửi đi</small><b class="${ship?'blue':''}">${ship} đơn</b></button></div>
   <div style="padding:0 16px"><button class="primary" onclick="openOrderForm()">${ic.plus(18)} Tạo đơn</button></div>
   <div class="chips">${F.map(([k,l])=>`<button class="chip ${SL.filter===k?'on':''}" onclick="SL.filter='${k}';render()">${l}${k!=='all'&&k!=='gui'&&k!=='huy'?` · ${os.filter(o=>o.status===k).length}`:''}</button>`).join('')}</div>
-  ${shown.length?`<div class="sl-orders">${shown.map(orderRow).join('')}</div>`:`<div class="empty">${os.length?'Không có đơn nào ở mục này.':'Chưa có đơn nào.<br>Bấm "Tạo đơn" khi khách chốt mua.'}</div>`}
+  ${os.length?searchBar('ord','Tìm tên khách, SĐT, mã đơn, tên món…','ordList','orderRows'):''}
+  <div id="ordList">${orderRows()}</div>
   <div class="imp-row">${impLink('orders','Nhập đơn hàng cũ từ file CSV')}</div>
   ${!S.payment?.qr&&isOwner()?`<div class="note" style="margin:12px 16px">Chưa có mã QR nhận tiền. <a class="link-btn" style="display:inline" onclick="openPaymentForm()">Thêm ảnh QR ngân hàng →</a></div>`:''}`;
+}
+// Đang tìm và ở mục "Tất cả" thì tìm cả đơn đã hủy. Chỉ tìm trong đơn đang tải: đơn chưa xong và đơn 90 ngày gần đây.
+function orderRows(){
+  const os=S.orders||[], q=qOf('ord');
+  const shown=os.filter(o=>(SL.filter==='all'?(q||o.status!=='huy'):o.status===SL.filter)
+    && hit(q,'#'+o.num,o.num,o.customer,o.phone,o.address,o.note,o.track,o.channel,(o.items||[]).map(i=>i.name)));
+  if(shown.length) return `<div class="sl-orders">${shown.map(orderRow).join('')}</div>`;
+  if(q) return `<div class="empty">Không tìm thấy "${esc(q)}".<br><span class="sl-hint">Chỉ tìm trong đơn chưa xong và đơn 90 ngày gần đây.</span></div>`;
+  return `<div class="empty">${os.length?'Không có đơn nào ở mục này.':'Chưa có đơn nào.<br>Bấm "Tạo đơn" khi khách chốt mua.'}</div>`;
 }
 function orderRow(o){
   const [lb,cls]=O_ST[o.status], w=owedOf(o);
