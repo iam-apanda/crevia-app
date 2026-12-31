@@ -50,7 +50,7 @@ async function createApp(opts = {}) {
   function redact(s, perms) {
     if (!perms.revenue) {
       s.materials = s.materials.map(m => ({ ...m, price: null }));
-      s.receipts = s.receipts.map(r => ({ ...r, total: null, items: r.items.map(i => ({ ...i, p: null })) }));
+      s.receipts = s.receipts.map(r => ({ ...r, total: null, discount: null, items: r.items.map(i => ({ ...i, p: null, net: null })) }));
       s.orders = s.orders.map(o => ({ ...o, ship_fee: null, items: o.items.map(i => ({ ...i, cost: null })) }));
     }
     if (!perms.mat) { s.materials = []; s.receipts = []; s.stores = []; s.variants = s.variants.map(v => ({ ...v, swap: {} })); }

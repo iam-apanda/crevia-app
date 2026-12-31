@@ -330,8 +330,11 @@ Với Tết:
   - Mỗi đơn có một nút bước tiếp theo (Đã nhận cọc, Làm xong, Đã nhận tiền & gửi hàng, Đã gửi thu hộ, Đã nhận tiền thu hộ). Hai người bấm cùng lúc thì chỉ một bước được ghi.
   - **Mã QR nhận tiền** (chủ xưởng, biểu tượng QR ở trang Bán hàng): tải ảnh QR tĩnh từ app ngân hàng, nhập ngân hàng, số tài khoản, chủ tài khoản và mã đầu nội dung chuyển khoản (VD `ALL` → `ALL 1027`). Ở đơn cần thu, bấm **Gửi QR cho khách** (mở bảng chia sẻ của điện thoại kèm ảnh QR, số tiền, nội dung) hoặc **Chép số tài khoản**. App chưa tự kiểm tra tiền đã vào tài khoản: bạn xem app ngân hàng rồi bấm "Đã nhận".
 - **Hóa đơn:**
-  - Chụp hoặc chọn ảnh hóa đơn từ thư viện, lưu nơi mua và địa chỉ (có link bản đồ).
-  - Lưu hóa đơn sẽ tự cộng kho và cập nhật giá mới. Xóa hóa đơn sẽ trừ lại kho.
+  - Tối đa **3 ảnh** mỗi hóa đơn (hóa đơn dài chụp thành nhiều ảnh). Lưu nơi mua và địa chỉ (có link bản đồ).
+  - **Nguyên liệu mới ngay trong hóa đơn:** ở ô chọn mặt hàng, chọn **＋ Nguyên liệu mới…**, nhập tên, đơn vị mua và định lượng. Nguyên liệu chỉ được thêm vào kho khi lưu hóa đơn, nơi mua là nơi mua của hóa đơn. Trùng tên với nguyên liệu đã có thì app dùng nguyên liệu đó.
+  - **Giảm giá cả hóa đơn** (voucher, khuyến mãi): nhập số tiền hoặc %. Phần giảm chia cho từng mặt hàng theo tiền của mặt hàng đó, rồi chia đều cho từng đơn vị. VD tiền hàng 200.000đ (vải 2 mét × 60.000đ, đất sét 1 hộp × 80.000đ), giảm 20.000đ: vải gánh 12.000đ → 54.000đ/mét, đất sét gánh 8.000đ → 72.000đ/hộp. Giá sau giảm là giá nguyên liệu dùng để tính giá vốn thành phẩm.
+  - Lưu hóa đơn sẽ tự cộng kho và cập nhật giá mới (sau giảm). Xóa hóa đơn sẽ trừ lại kho.
+- **Định lượng nguyên liệu** (để theo dõi): mỗi đơn vị mua chứa bao nhiêu, VD 1 mét vải khổ 1,5 m, 1 hộp đất sét 200 gr. Hiện cạnh giá trong kho và trang nguyên liệu, kèm giá theo định lượng (VD ≈ 360đ/gr) để so sánh nơi mua. Công thức thành phẩm vẫn tính theo đơn vị mua.
 - **Kế hoạch:**
   - Gợi ý món theo kho còn lại, thời gian rảnh (số ngày × giờ/ngày) và lịch sử làm.
   - 4 kiểu ưu tiên: Cân bằng, Lãi cao, Món quen tay, Dọn kho.
