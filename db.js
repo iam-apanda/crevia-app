@@ -1,5 +1,6 @@
 // Lớp dữ liệu: Postgres (Supabase khi chạy trên Vercel, PGlite khi chạy trên máy / khi test).
 const crypto = require('crypto');
+const { importerFor } = require('./lib/csvimport');
 const { salesFor, SALES_SCHEMA, SALES_TABLES } = require('./lib/sales');
 const { financeFor, FINANCE_SCHEMA, FINANCE_TABLES } = require('./lib/finance');
 
@@ -317,7 +318,8 @@ function openStore(sql, images) {
     /* Hóa đơn: cộng kho, cập nhật giá nguyên liệu = đơn giá sau giảm giá.
        Giảm giá cả hóa đơn (số tiền, hoặc % của tiền hàng) chia cho các dòng theo tiền của từng dòng, rồi chia đều cho từng đơn vị.
        Mặt hàng có thể là nguyên liệu mới (i.new = {name, unit, specQty, specUnit}): tạo luôn trong kho, nơi mua = nơi mua của hóa đơn. */
-    const createReceipt = b => write(async (db, junk) => {
+    const createReceipt = b => write((db, junk) => receiptInTx(db, junk, b));
+    async function receiptInTx(db, junk, b) {
       const raw = (Array.isArray(b.items) ? b.items : []).map(i => ({ ...i, q: numv(i.q, 'số lượng'), p: numv(i.p, 'đơn giá') })).filter(i => i.q > 0);
       if (!raw.length) throw bad('Hóa đơn cần ít nhất 1 mặt hàng');
       if (raw.length > 100) throw bad('Tối đa 100 mặt hàng mỗi hóa đơn');
@@ -358,7 +360,7 @@ function openStore(sql, images) {
       for (const i of items) await db.query('INSERT INTO receipt_items(receipt_id,material_id,qty,price,net) VALUES(?,?,?,?,?)', [id, i.m, i.q, i.p, i.net]);
       await addLog(db, 'receipt', id);
       return { id };
-    });
+    }
     // Xóa hóa đơn nhập nhầm: trừ lại số lượng đã cộng vào kho
     const deleteReceipt = id => write(async (db, junk) => {
       const r = await one(db, 'SELECT photo, photos FROM receipts WHERE id=?', [id]); if (!r) throw notFound('hóa đơn');
@@ -466,7 +468,8 @@ function openStore(sql, images) {
 
     return { state, updateProfile, updateStore, deleteStore, createMaterial, updateMaterial, deleteMaterial, adjustMaterial, importMaterials,
       createProduct, updateProduct, deleteProduct, makeProduct, createReceipt, deleteReceipt, toggleLike, setPlan, planDone, seed, exportAll,
-      createStore: b => write(db => createStore(db, b)), ...sales, salesState: undefined, addGoods: undefined, takeForBatch: undefined, pruneSwaps: undefined, parseAlloc: undefined, finance };
+      createStore: b => write(db => createStore(db, b)),
+      imports: importerFor({ write, one, str, numv, uid, bad, actor, addLog, createStore, receiptInTx, writeRecipe }), ...sales, salesState: undefined, addGoods: undefined, takeForBatch: undefined, pruneSwaps: undefined, parseAlloc: undefined, finance };
   }
 
   const profile = async () => ({ ...DEFAULT_PROFILE, ...await getSetting(sql, 'profile', {}) });
