@@ -402,7 +402,7 @@ function matRow(m){
   return `<div class="item mat"><button class="mat-main" onclick="openMaterial('${m.id}')"><div class="thumb">${img(m.photo,m.emoji,'sm')}</div>
     <div class="mid"><div class="nm">${esc(m.name)}</div>
       ${lo?`<div class="low-badge">${ic.alert(12)} Còn ${num(m.stock)} / mức ${num(m.min)} ${esc(m.unit)}</div>`
-          :`<div class="sub">${ic.store(13)} ${esc(st?.name||'—')} · ${money(m.price)}/${esc(m.unit)}</div>`}
+          :`<div class="sub">${ic.store(13)} ${esc(st?.name||'—')} · ${money(m.price)}/${esc(m.unit)}${m.specQty?` · ${esc(specTxt(m))}`:''}</div>`}
       <div class="bar ${lo?'low':''}"><i style="width:${stockPct(m)}%"></i></div></div>
     ${lo?'':`<div class="qty"><b>${num(m.stock)}</b><div>${esc(m.unit)}</div></div>`}</button>
     ${lo?`<button class="buy-btn" onclick="openReceiptForm('${m.id}')" aria-label="Mua thêm ${esc(m.name)}">+ Mua</button>`:''}</div>`;
@@ -559,13 +559,18 @@ function materialFields(m,submit,extra=''){return `<form onsubmit="${submit}">
     <div class="f"><label>Tên nguyên liệu</label><input class="in" name="name" required maxlength="200" value="${esc(m?.name||'')}" placeholder="VD: Hạt ngọc trai 8mm"></div>
     <div class="f2"><div class="f"><label>Số lượng tồn</label><input class="in" name="stock" type="number" min="0" step="any" required value="${m?.stock??''}"></div>
     <div class="f"><label>Đơn vị</label><input class="in" name="unit" required maxlength="20" value="${esc(m?.unit||'')}" placeholder="hạt, m, g, cuộn…"></div></div>
+    <div class="f"><label>Định lượng mỗi đơn vị (nếu có)</label><div class="f2" style="margin:0"><input class="in" name="specQty" type="number" min="0" step="any" value="${m?.specQty||''}" placeholder="VD: 1,5 hoặc 200">
+      <input class="in" name="specUnit" maxlength="20" value="${esc(m?.specUnit||'')}" placeholder="m khổ, gr, ml…"></div><div class="sl-hint">1 đơn vị mua có bao nhiêu: 1 mét vải khổ 1,5 m khổ; 1 hộp đất sét 200 gr.</div></div>
     <div class="f2"><div class="f"><label>Giá / đơn vị (đ)</label><input class="in" name="price" type="number" min="0" step="any" value="${m?.price??''}"></div>
     <div class="f"><label>Báo khi còn dưới</label><input class="in" name="min" type="number" min="0" step="any" value="${m?.min??''}"></div></div>
     <div class="f"><label>Nơi mua</label>${storeSelect(m?.store)}</div>
     <button class="primary">${ic.check(18)} Lưu nguyên liệu</button>
     ${extra}
   </form>`}
-const materialBody = fd => ({name:fd.get('name'),stock:fd.get('stock'),unit:fd.get('unit'),price:fd.get('price'),min:fd.get('min'),photo:fd.get('photo')||null,...storeBody(fd)});
+const materialBody = fd => ({name:fd.get('name'),stock:fd.get('stock'),unit:fd.get('unit'),price:fd.get('price'),min:fd.get('min'),photo:fd.get('photo')||null,
+  specQty:fd.get('specQty')||0,specUnit:fd.get('specUnit')||'',...storeBody(fd)});
+// "1,5 m khổ/mét", "200 gr/hộp"
+const specTxt = m => m.specQty ? `${num(m.specQty)} ${m.specUnit}/${m.unit}` : '';
 async function saveMaterial(e,id){e.preventDefault();const form=e.target,body=materialBody(new FormData(form));
   await submitting(form,async()=>{ if(await act(()=>id?api('PUT',`/api/materials/${id}`,body):api('POST','/api/materials',body),'Đã lưu nguyên liệu')) closeSheet(); });
 }
@@ -619,7 +624,7 @@ function openMaterial(id){
   const used=usesOf(id);
   const hist=S.receipts.filter(r=>r.items.some(i=>i.m===id));
   return `<div style="display:flex;gap:14px;align-items:center"><div class="thumb" style="width:72px;height:72px;border-radius:18px">${img(m.photo,m.emoji,'sm')}</div>
-    <div style="flex:1;min-width:0"><h2>${esc(m.name)}</h2><div class="lead" style="margin:0">${money(m.price)} / ${esc(m.unit)}</div></div>
+    <div style="flex:1;min-width:0"><h2>${esc(m.name)}</h2><div class="lead" style="margin:0">${money(m.price)} / ${esc(m.unit)}${m.specQty?`<br>${esc(specTxt(m))}${m.price&&!/khổ/i.test(m.specUnit)?` · ≈ ${money(Math.round(m.price/m.specQty*100)/100)}/${esc(m.specUnit)}`:''}`:''}</div></div>
     <button class="icon-btn" onclick="openMaterialForm('${id}')" aria-label="Sửa">${ic.edit(20)}</button></div>
   <div class="big-stock"><div><div style="font-size:12.5px;color:var(--muted)">Tồn kho</div><b>${num(m.stock)}</b> <span style="color:var(--muted)">${esc(m.unit)}</span>${low(m)?'<div class="warn">Dưới mức tối thiểu ('+num(m.min)+')</div>':''}</div>
     <div class="stepper"><button onclick="adj('${id}',-1)" aria-label="Bớt 1">${ic.minus(16)}</button><span style="font-size:12px;color:var(--muted)">±1</span><button onclick="adj('${id}',1)" aria-label="Thêm 1">${ic.plus(16)}</button></div></div>
@@ -669,27 +674,86 @@ function delProduct(id){if(!confirm('Xóa thành phẩm này? Lịch sử làm m
   act(()=>api('DELETE',`/api/products/${id}`),'Đã xóa thành phẩm').then(ok=>{if(ok){U.sheet=null;U.page=null;render()}})}
 
 /* --- hóa đơn --- */
-function itemRow(mid){const m0=(mid&&mat(mid))||S.materials[0];return `<div class="f3 rr"><div><select class="in" name="im" onchange="this.closest('.rr').querySelector('[name=ip]').value=mat(this.value).price;calcTotal()">${S.materials.map(m=>`<option value="${m.id}" ${m===m0?'selected':''}>${m.emoji} ${esc(m.name)} (${esc(m.unit)})</option>`).join('')}</select></div>
-  <div><input class="in" name="iq" type="number" min="0" step="any" placeholder="SL" oninput="calcTotal()" required></div><div><input class="in" name="ip" type="number" min="0" step="any" placeholder="Đơn giá" value="${m0?.price??''}" oninput="calcTotal()"></div>
+/* Hóa đơn: mỗi hàng chọn nguyên liệu có sẵn hoặc "＋ Nguyên liệu mới…" (chỉ tạo trong kho khi lưu hóa đơn).
+   RC = trạng thái form: ảnh (tối đa 3), nguyên liệu mới đang chờ, giảm giá theo đ hoặc %. */
+let RC={photos:[], news:[], pct:false, row:null};
+function rcOptions(sel){
+  return (sel?'':`<option value="" selected disabled>Chọn nguyên liệu…</option>`)
+    +S.materials.map(m=>`<option value="${m.id}" ${m.id===sel?'selected':''}>${m.emoji} ${esc(m.name)} (${esc(m.unit)})</option>`).join('')
+    +RC.news.map((n,k)=>`<option value="new:${k}" ${sel==='new:'+k?'selected':''}>✨ ${esc(n.name)} (${esc(n.unit)}) · mới</option>`).join('')
+    +`<option value="${NEW_MAT}">＋ Nguyên liệu mới…</option>`;
+}
+function itemRow(mid){const m0=mid&&mat(mid)?mid:(S.materials[0]?.id||'');return `<div class="f3 rr"><div><select class="in" name="im" data-prev="${m0}" onchange="rcPick(this)">${rcOptions(m0)}</select></div>
+  <div><input class="in" name="iq" type="number" min="0" step="any" placeholder="SL" oninput="calcTotal()" required></div><div><input class="in" name="ip" type="number" min="0" step="any" placeholder="Đơn giá" value="${m0?mat(m0)?.price??'':''}" oninput="calcTotal()"></div>
   <button type="button" class="x" onclick="this.parentElement.remove();calcTotal()" aria-label="Bỏ">${ic.x(14)}</button></div>`}
-function calcTotal(){let t=0;document.querySelectorAll('.rr').forEach(r=>{t+=(+r.querySelector('[name=iq]').value||0)*(+r.querySelector('[name=ip]').value||0)});$('#tot').textContent=money(t)}
+function rcPick(sel){
+  if(sel.value===NEW_MAT){ sel.value=sel.dataset.prev||''; return rcNewMaterial(sel); }
+  sel.dataset.prev=sel.value; const m=mat(sel.value); if(m) sel.closest('.rr').querySelector('[name=ip]').value=m.price??''; calcTotal();
+}
+function rcAddRow(){ const rows=$('#rows'); rows.insertAdjacentHTML('beforeend',itemRow()); if(!S.materials.length) rcNewMaterial(rows.lastElementChild.querySelector('select')); }
+function rcNewMaterial(sel){
+  RC.row=sel;
+  sheet2(`<h2>Nguyên liệu mới</h2><div class="lead">Nguyên liệu được thêm vào kho khi bạn lưu hóa đơn, nơi mua là nơi mua của hóa đơn. Số lượng và đơn giá nhập ở dòng hóa đơn.</div>
+  <form onsubmit="rcSaveNew(event)">
+    <div class="f"><label>Tên nguyên liệu</label><input class="in" name="name" required maxlength="200" placeholder="VD: Vải kate caro"></div>
+    <div class="f"><label>Đơn vị mua</label><input class="in" name="unit" required maxlength="20" placeholder="mét, hộp, cuộn, hạt…"></div>
+    <div class="f"><label>Định lượng mỗi đơn vị (nếu có)</label><div class="f2" style="margin:0"><input class="in" name="specQty" type="number" min="0" step="any" placeholder="VD: 1,5 hoặc 200">
+      <input class="in" name="specUnit" maxlength="20" placeholder="m khổ, gr, ml…"></div><div class="sl-hint">VD: 1 mét vải khổ 1,5 m khổ; 1 hộp đất sét 200 gr.</div></div>
+    <button class="primary">${ic.check(18)} Thêm vào hóa đơn</button><button type="button" class="ghost" onclick="closeSheet2()">Quay lại hóa đơn</button></form>`);
+  $('#layer2 [name=name]')?.focus();
+}
+function rcSaveNew(e){e.preventDefault();const fd=new FormData(e.target), key=s=>String(s||'').trim().toLowerCase();
+  const n={name:fd.get('name').trim(), unit:fd.get('unit').trim(), specQty:+fd.get('specQty')||0, specUnit:fd.get('specUnit').trim()};
+  if(n.specQty&&!n.specUnit) return toast('Nhập đơn vị của định lượng (VD gr, m khổ)');
+  const same=S.materials.find(m=>key(m.name)===key(n.name)); let val;
+  if(same){ val=same.id; toast(`Kho đã có "${same.name}", mình chọn luôn nguyên liệu này`); }
+  else { const k=RC.news.findIndex(x=>key(x.name)===key(n.name)); val='new:'+(k>=0?k:RC.news.push(n)-1); }
+  closeSheet2();
+  document.querySelectorAll('#rows select[name=im]').forEach(s=>{const v=s.value;s.innerHTML=rcOptions(v);s.value=v});
+  const sel=RC.row&&RC.row.isConnected?RC.row:null; if(!sel) return;
+  sel.innerHTML=rcOptions(val); sel.value=val; sel.dataset.prev=val;
+  const ip=sel.closest('.rr').querySelector('[name=ip]'); ip.value=same?same.price??'':''; sel.closest('.rr').querySelector('[name=iq]').focus(); calcTotal();
+}
+// Ảnh hóa đơn: tối đa 3
+function rcPhotos(){return `<div class="rc-ph">${RC.photos.map((p,k)=>`<div class="rc-th"><img src="${esc(p)}" alt=""><button type="button" onclick="RC.photos.splice(${k},1);rcPhRefresh()" aria-label="Bỏ ảnh">${ic.x(12)}</button></div>`).join('')}
+  ${RC.photos.length<3?`<div class="rc-add"><label class="upl-b">${icCam} Chụp ảnh<input type="file" accept="image/*" capture="environment" hidden onchange="rcAddPhotos(this)"></label>
+    <label class="upl-b">${icLib} Thư viện<input type="file" accept="image/*" multiple hidden onchange="rcAddPhotos(this)"></label></div>`:''}</div>
+  <div class="sl-hint">${RC.photos.length}/3 ảnh. Hóa đơn dài thì chụp thành 2–3 ảnh.</div>`}
+function rcPhRefresh(){const b=$('#rcPh'); if(b) b.innerHTML=rcPhotos();}
+async function rcAddPhotos(input){const fs=[...input.files]; input.value='';
+  if(RC.photos.length+fs.length>3) toast('Tối đa 3 ảnh mỗi hóa đơn, mình lấy các ảnh đầu');
+  for(const f of fs.slice(0,3-RC.photos.length)){ try{ RC.photos.push(await readImg(f)); }catch(e){ toast(e.message); } }
+  rcPhRefresh();
+}
+function rcDiscount(sub){const v=Math.max(0,+($('#rcDisc')?.value)||0); return Math.min(sub, RC.pct?Math.round(sub*Math.min(v,100)/100):v);}
+function calcTotal(){let t=0;document.querySelectorAll('.rr').forEach(r=>{t+=(+r.querySelector('[name=iq]').value||0)*(+r.querySelector('[name=ip]').value||0)});
+  const d=rcDiscount(t); $('#tot').textContent=money(t-d); const s=$('#rcSub'); if(s) s.innerHTML=d?`Tiền hàng ${money(t)} · giảm ${money(d)}, chia vào giá từng món theo tiền`:'';}
+function rcPct(p){RC.pct=p; document.querySelectorAll('.rc-unit button').forEach(b=>b.classList.toggle('on',(b.dataset.p==='1')===p)); calcTotal();}
 // mid: mở từ nút "+ Mua" của một nguyên liệu → chọn sẵn nguyên liệu đó và nơi mua quen
 function openReceiptForm(mid){
   const pre=typeof mid==='string'?mat(mid):null;
-  sheet(()=>`<h2>Thêm hóa đơn mua</h2><div class="lead">Lưu ảnh hóa đơn + nơi mua. Số lượng sẽ tự cộng vào kho và cập nhật giá mới.</div>
+  RC={photos:[], news:[], pct:false, row:null};
+  sheet(()=>`<h2>Thêm hóa đơn mua</h2><div class="lead">Lưu ảnh hóa đơn + nơi mua. Số lượng sẽ tự cộng vào kho và cập nhật giá mới (đã trừ giảm giá).</div>
   <form onsubmit="saveReceipt(event)">
-    <div class="f">${uploader('Ảnh hóa đơn','Chụp mới hoặc chọn ảnh đã có trong máy',null,'🧾',true)}</div>
+    <div class="f"><label>Ảnh hóa đơn (tối đa 3)</label><div id="rcPh">${rcPhotos()}</div></div>
     <div class="f"><label>Nơi mua</label>${storeSelect(pre?.store)}</div>
     <div class="f"><label>Ngày mua</label><input class="in" type="date" name="date" value="${new Date().toLocaleDateString('sv-SE')}"></div>
     <label style="font-size:12.5px;font-weight:600;color:var(--muted)">Mặt hàng</label>
-    ${S.materials.length?`<div id="rows">${itemRow(pre?.id)}</div>
-    <button type="button" class="link-btn" onclick="document.getElementById('rows').insertAdjacentHTML('beforeend',itemRow())">${ic.plus(16)} Thêm mặt hàng</button>`:needMaterials}
+    <div id="rows">${S.materials.length?itemRow(pre?.id):''}</div>
+    <button type="button" class="link-btn" onclick="rcAddRow()">${ic.plus(16)} Thêm mặt hàng</button>
+    <div class="sl-hint" style="margin-top:0">Chưa có trong kho? Chọn <b>＋ Nguyên liệu mới…</b> trong danh sách.</div>
+    <div class="f" style="margin-top:10px"><label>Giảm giá cả hóa đơn (voucher, khuyến mãi)</label><div class="rc-disc"><input class="in" id="rcDisc" name="discount" type="number" min="0" step="any" placeholder="0" oninput="calcTotal()">
+      <div class="seg rc-unit"><button type="button" data-p="0" class="on" onclick="rcPct(false)">đ</button><button type="button" data-p="1" onclick="rcPct(true)">%</button></div></div></div>
     <div class="f" style="margin-top:6px"><label>Ghi chú</label><input class="in" name="note" maxlength="500" placeholder="VD: mua đợt sale 12.12"></div>
     <div style="display:flex;justify-content:space-between;font-size:17px;margin-top:10px"><b>Tổng</b><b id="tot" style="color:var(--ink)">0đ</b></div>
+    <div class="sl-hint" id="rcSub" style="text-align:right;margin-top:0"></div>
     <button class="primary">${ic.check(18)} Lưu hóa đơn & cộng kho</button>
   </form>`)}
-async function saveReceipt(e){e.preventDefault();const form=e.target,fd=new FormData(form),ms=fd.getAll('im'),qs=fd.getAll('iq'),ps=fd.getAll('ip');
-  const body={date:fd.get('date'),photo:fd.get('photo')||null,note:fd.get('note'),items:ms.map((m,i)=>({m,q:+qs[i]||0,p:ps[i]===''?mat(m).price:+ps[i]})),...storeBody(fd)};
+async function saveReceipt(e){e.preventDefault();const form=e.target,fd=new FormData(form),ms=[...form.querySelectorAll('select[name=im]')].map(s=>s.value),qs=fd.getAll('iq'),ps=fd.getAll('ip');
+  if(!ms.length) return toast('Thêm ít nhất 1 mặt hàng'); if(ms.some(m=>!m)) return toast('Chọn nguyên liệu cho từng dòng');
+  const disc=fd.get('discount')||'';
+  const body={date:fd.get('date'),photos:RC.photos,note:fd.get('note'),discount:disc&&RC.pct?disc+'%':disc,
+    items:ms.map((m,i)=>m.startsWith('new:')?{new:RC.news[+m.slice(4)],q:+qs[i]||0,p:+ps[i]||0}:{m,q:+qs[i]||0,p:ps[i]===''?mat(m).price:+ps[i]}),...storeBody(fd)};
   await submitting(form,async()=>{
     if(await act(()=>api('POST','/api/receipts',body),'Đã lưu hóa đơn · kho đã cập nhật')){U.sheet=null;U.view='home';U.homeTab='feed';render();$('#sc').scrollTop=0}
   });
@@ -697,10 +761,11 @@ async function saveReceipt(e){e.preventDefault();const form=e.target,fd=new Form
 function openReceipt(id){
   sheet(()=>{const r=S.receipts.find(x=>x.id===id); if(!r) return '<div class="empty">Hóa đơn đã bị xóa.</div>'; const st=store(r.store);
   return `<h2>Hóa đơn${st?' · '+esc(st.name):''}</h2><div class="lead">${new Date(r.date).toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div>
-  <div class="receipt-img">${r.photo?`<a href="${esc(r.photo)}" target="_blank"><img src="${esc(r.photo)}"></a>`:`<div class="ph" style="height:160px"><span>🧾</span></div>`}</div>
+  <div class="receipt-img ${(r.photos||[]).length>1?'multi':''}">${(r.photos||[]).length?r.photos.map(p=>`<a href="${esc(p)}" target="_blank"><img src="${esc(p)}"></a>`).join(''):`<div class="ph" style="height:160px"><span>🧾</span></div>`}</div>
   ${st?`<div class="note" style="display:flex;gap:10px;align-items:center">${ic.pin(18)}<div style="flex:1">${esc(st.address||st.name)}</div><a class="link-btn" target="_blank" rel="noopener" href="${esc(mapUrl(st))}">Mở</a></div>`:''}
   ${r.note?`<div style="font-size:14px;margin-bottom:8px">📝 ${esc(r.note)}</div>`:''}
-  ${r.items.map(i=>{const m=mat(i.m);return `<div class="rrow"><span>${m?.emoji||'•'}</span><span class="nm">${esc(m?.name||'(nguyên liệu đã xóa)')}<div style="font-size:12px;color:var(--muted)">${num(i.q)} ${esc(m?.unit||'')} × ${money(i.p)}</div></span><span class="need">${money(i.q*i.p)}</span></div>`}).join('')}
+  ${r.items.map(i=>{const m=mat(i.m);return `<div class="rrow"><span>${m?.emoji||'•'}</span><span class="nm">${esc(m?.name||'(nguyên liệu đã xóa)')}<div style="font-size:12px;color:var(--muted)">${num(i.q)} ${esc(m?.unit||'')} × ${money(i.p)}${i.net!=null&&i.net!==i.p?` → ${money(i.net)} sau giảm`:''}</div></span><span class="need">${money(i.q*i.p)}</span></div>`}).join('')}
+  ${r.discount?`<div style="display:flex;justify-content:space-between;font-size:14px;margin-top:12px;color:var(--sub)"><span>Giảm giá (đã chia vào giá từng món theo tiền)</span><span>−${money(r.discount)}</span></div>`:''}
   <div style="display:flex;justify-content:space-between;font-size:18px;margin-top:14px"><b>Tổng</b><b style="color:var(--ink)">${money(r.total)}</b></div>
   <button class="del" onclick="delReceipt('${r.id}')">Xóa hóa đơn (trừ lại số lượng đã cộng vào kho)</button>`})}
 function delReceipt(id){if(!confirm('Xóa hóa đơn này? Số lượng đã cộng vào kho sẽ được trừ lại.'))return;
