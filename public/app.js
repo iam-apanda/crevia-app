@@ -684,8 +684,8 @@ function rcOptions(sel){
     +RC.news.map((n,k)=>`<option value="new:${k}" ${sel==='new:'+k?'selected':''}>✨ ${esc(n.name)} (${esc(n.unit)}) · mới</option>`).join('')
     +`<option value="${NEW_MAT}">＋ Nguyên liệu mới…</option>`;
 }
-function itemRow(mid){const m0=mid&&mat(mid)?mid:(S.materials[0]?.id||'');return `<div class="f3 rr"><div><select class="in" name="im" data-prev="${m0}" onchange="rcPick(this)">${rcOptions(m0)}</select></div>
-  <div><input class="in" name="iq" type="number" min="0" step="any" placeholder="SL" oninput="calcTotal()" required></div><div><input class="in" name="ip" type="number" min="0" step="any" placeholder="Đơn giá" value="${m0?mat(m0)?.price??'':''}" oninput="calcTotal()"></div>
+function itemRow(mid,q='',p){const m0=mid&&mat(mid)?mid:(S.materials[0]?.id||'');return `<div class="f3 rr"><div><select class="in" name="im" data-prev="${m0}" onchange="rcPick(this)">${rcOptions(m0)}</select></div>
+  <div><input class="in" name="iq" type="number" min="0" step="any" placeholder="SL" value="${q}" oninput="calcTotal()" required></div><div><input class="in" name="ip" type="number" min="0" step="any" placeholder="Đơn giá" value="${p??(m0?mat(m0)?.price??'':'')}" oninput="calcTotal()"></div>
   <button type="button" class="x" onclick="this.parentElement.remove();calcTotal()" aria-label="Bỏ">${ic.x(14)}</button></div>`}
 function rcPick(sel){
   if(sel.value===NEW_MAT){ sel.value=sel.dataset.prev||''; return rcNewMaterial(sel); }
@@ -731,31 +731,39 @@ function calcTotal(){let t=0;document.querySelectorAll('.rr').forEach(r=>{t+=(+r
   const d=rcDiscount(t); $('#tot').textContent=money(t-d); const s=$('#rcSub'); if(s) s.innerHTML=d?`Tiền hàng ${money(t)} · giảm ${money(d)}, chia vào giá từng món theo tiền`:'';}
 function rcPct(p){RC.pct=p; document.querySelectorAll('.rc-unit button').forEach(b=>b.classList.toggle('on',(b.dataset.p==='1')===p)); calcTotal();}
 // mid: mở từ nút "+ Mua" của một nguyên liệu → chọn sẵn nguyên liệu đó và nơi mua quen
-function openReceiptForm(mid){
-  const pre=typeof mid==='string'?mat(mid):null;
-  RC={photos:[], news:[], pct:false, row:null};
-  sheet(()=>`<h2>Thêm hóa đơn mua</h2><div class="lead">Lưu ảnh hóa đơn + nơi mua. Số lượng sẽ tự cộng vào kho và cập nhật giá mới (đã trừ giảm giá).</div>
+// editId: sửa hóa đơn đã có (điền sẵn mọi thông tin; kho tự cộng/trừ phần chênh lệch)
+function openReceiptForm(mid,editId){
+  const pre=typeof mid==='string'?mat(mid):null, r=editId?S.receipts.find(x=>x.id===editId):null;
+  const d0=r?new Date(r.date).toLocaleDateString('sv-SE'):new Date().toLocaleDateString('sv-SE');
+  const lost=r?r.items.filter(i=>!mat(i.m)).length:0;
+  RC={photos:r?[...(r.photos||[])]:[], news:[], pct:false, row:null, edit:r?{id:r.id, d0}:null};
+  sheet(()=>`<h2>${r?'Sửa':'Thêm'} hóa đơn mua</h2><div class="lead">${r?'Sửa xong, kho tự cộng hoặc trừ phần chênh lệch. Giá nguyên liệu chỉ đổi nếu đây là lần mua mới nhất.':'Lưu ảnh hóa đơn + nơi mua. Số lượng sẽ tự cộng vào kho và cập nhật giá mới (đã trừ giảm giá).'}</div>
+  ${lost?`<div class="note">${lost} mặt hàng trong hóa đơn này đã bị xóa khỏi kho nên không hiện ở đây. Lưu lại thì hóa đơn sẽ bỏ các mặt hàng đó.</div>`:''}
   <form onsubmit="saveReceipt(event)">
     <div class="f"><label>Ảnh hóa đơn (tối đa 3)</label><div id="rcPh">${rcPhotos()}</div></div>
-    <div class="f"><label>Nơi mua</label>${storeSelect(pre?.store)}</div>
-    <div class="f"><label>Ngày mua</label><input class="in" type="date" name="date" value="${new Date().toLocaleDateString('sv-SE')}"></div>
+    <div class="f"><label>Nơi mua</label>${storeSelect(r?r.store:pre?.store)}</div>
+    <div class="f"><label>Ngày mua</label><input class="in" type="date" name="date" value="${d0}"></div>
     <label style="font-size:12.5px;font-weight:600;color:var(--muted)">Mặt hàng</label>
-    <div id="rows">${S.materials.length?itemRow(pre?.id):''}</div>
+    <div id="rows">${r?r.items.filter(i=>mat(i.m)).map(i=>itemRow(i.m,i.q,i.p)).join(''):S.materials.length?itemRow(pre?.id):''}</div>
     <button type="button" class="link-btn" onclick="rcAddRow()">${ic.plus(16)} Thêm mặt hàng</button>
     <div class="sl-hint" style="margin-top:0">Chưa có trong kho? Chọn <b>＋ Nguyên liệu mới…</b> trong danh sách.</div>
-    <div class="f" style="margin-top:10px"><label>Giảm giá cả hóa đơn (voucher, khuyến mãi)</label><div class="rc-disc"><input class="in" id="rcDisc" name="discount" type="number" min="0" step="any" placeholder="0" oninput="calcTotal()">
+    <div class="f" style="margin-top:10px"><label>Giảm giá cả hóa đơn (voucher, khuyến mãi)</label><div class="rc-disc"><input class="in" id="rcDisc" name="discount" type="number" min="0" step="any" placeholder="0" value="${r?.discount||''}" oninput="calcTotal()">
       <div class="seg rc-unit"><button type="button" data-p="0" class="on" onclick="rcPct(false)">đ</button><button type="button" data-p="1" onclick="rcPct(true)">%</button></div></div></div>
-    <div class="f" style="margin-top:6px"><label>Ghi chú</label><input class="in" name="note" maxlength="500" placeholder="VD: mua đợt sale 12.12"></div>
+    <div class="f" style="margin-top:6px"><label>Ghi chú</label><input class="in" name="note" maxlength="500" placeholder="VD: mua đợt sale 12.12" value="${esc(r?.note||'')}"></div>
     <div style="display:flex;justify-content:space-between;font-size:17px;margin-top:10px"><b>Tổng</b><b id="tot" style="color:var(--ink)">0đ</b></div>
     <div class="sl-hint" id="rcSub" style="text-align:right;margin-top:0"></div>
-    <button class="primary">${ic.check(18)} Lưu hóa đơn & cộng kho</button>
-  </form>`)}
+    <button class="primary">${ic.check(18)} ${r?'Lưu thay đổi':'Lưu hóa đơn & cộng kho'}</button>
+    ${r?`<button type="button" class="ghost" onclick="openReceipt('${r.id}')">Hủy, quay lại hóa đơn</button>`:''}
+  </form>`);
+  if(r) setTimeout(calcTotal);
+}
 async function saveReceipt(e){e.preventDefault();const form=e.target,fd=new FormData(form),ms=[...form.querySelectorAll('select[name=im]')].map(s=>s.value),qs=fd.getAll('iq'),ps=fd.getAll('ip');
   if(!ms.length) return toast('Thêm ít nhất 1 mặt hàng'); if(ms.some(m=>!m)) return toast('Chọn nguyên liệu cho từng dòng');
   const disc=fd.get('discount')||'';
-  const body={date:fd.get('date'),photos:RC.photos,note:fd.get('note'),discount:disc&&RC.pct?disc+'%':disc,
+  const ed=RC.edit, body={date:ed&&fd.get('date')===ed.d0?undefined:fd.get('date'),photos:RC.photos,note:fd.get('note'),discount:disc&&RC.pct?disc+'%':disc,
     items:ms.map((m,i)=>m.startsWith('new:')?{new:RC.news[+m.slice(4)],q:+qs[i]||0,p:+ps[i]||0}:{m,q:+qs[i]||0,p:ps[i]===''?mat(m).price:+ps[i]}),...storeBody(fd)};
   await submitting(form,async()=>{
+    if(ed){ if(await act(()=>api('PUT',`/api/receipts/${ed.id}`,body),'Đã sửa hóa đơn · kho đã cập nhật')) openReceipt(ed.id); return; }
     if(await act(()=>api('POST','/api/receipts',body),'Đã lưu hóa đơn · kho đã cập nhật')){U.sheet=null;U.view='home';U.homeTab='feed';render();$('#sc').scrollTop=0}
   });
 }
@@ -768,6 +776,8 @@ function openReceipt(id){
   ${r.items.map(i=>{const m=mat(i.m);return `<div class="rrow"><span>${m?.emoji||'•'}</span><span class="nm">${esc(m?.name||'(nguyên liệu đã xóa)')}<div style="font-size:12px;color:var(--muted)">${num(i.q)} ${esc(m?.unit||'')} × ${money(i.p)}${i.net!=null&&i.net!==i.p?` → ${money(i.net)} sau giảm`:''}</div></span><span class="need">${money(i.q*i.p)}</span></div>`}).join('')}
   ${r.discount?`<div style="display:flex;justify-content:space-between;font-size:14px;margin-top:12px;color:var(--sub)"><span>Giảm giá (đã chia vào giá từng món theo tiền)</span><span>−${money(r.discount)}</span></div>`:''}
   <div style="display:flex;justify-content:space-between;font-size:18px;margin-top:14px"><b>Tổng</b><b style="color:var(--ink)">${money(r.total)}</b></div>
+  ${r.editedAt?`<div class="sl-hint" style="text-align:right">Sửa lần cuối: ${esc(S.members.find(u=>u.id===r.editedBy)?.name||'?')}, ${new Date(r.editedAt).toLocaleDateString('vi-VN')}</div>`:''}
+  ${can('revenue')?`<button class="ghost" style="margin-top:14px;display:flex;justify-content:center;align-items:center;gap:8px" onclick="openReceiptForm(null,'${r.id}')">${ic.edit(18)} Sửa hóa đơn</button>`:''}
   <button class="del" onclick="delReceipt('${r.id}')">Xóa hóa đơn (trừ lại số lượng đã cộng vào kho)</button>`})}
 function delReceipt(id){if(!confirm('Xóa hóa đơn này? Số lượng đã cộng vào kho sẽ được trừ lại.'))return;
   act(()=>api('DELETE',`/api/receipts/${id}`),'Đã xóa hóa đơn').then(ok=>ok&&closeSheet())}

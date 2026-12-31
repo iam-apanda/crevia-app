@@ -334,13 +334,14 @@ Với Tết:
   - **Nguyên liệu mới ngay trong hóa đơn:** ở ô chọn mặt hàng, chọn **＋ Nguyên liệu mới…**, nhập tên, đơn vị mua và định lượng. Nguyên liệu chỉ được thêm vào kho khi lưu hóa đơn, nơi mua là nơi mua của hóa đơn. Trùng tên với nguyên liệu đã có thì app dùng nguyên liệu đó.
   - **Giảm giá cả hóa đơn** (voucher, khuyến mãi): nhập số tiền hoặc %. Phần giảm chia cho từng mặt hàng theo tiền của mặt hàng đó, rồi chia đều cho từng đơn vị. VD tiền hàng 200.000đ (vải 2 mét × 60.000đ, đất sét 1 hộp × 80.000đ), giảm 20.000đ: vải gánh 12.000đ → 54.000đ/mét, đất sét gánh 8.000đ → 72.000đ/hộp. Giá sau giảm là giá nguyên liệu dùng để tính giá vốn thành phẩm.
   - Lưu hóa đơn sẽ tự cộng kho và cập nhật giá mới (sau giảm). Xóa hóa đơn sẽ trừ lại kho.
+  - **Sửa hóa đơn đã nhập:** mở hóa đơn → **Sửa hóa đơn**. Sửa được ngày, nơi mua, ảnh, ghi chú, giảm giá và các mặt hàng (thêm, bớt, đổi số lượng, đơn giá). Kho tự cộng hoặc trừ phần chênh lệch. Giá nguyên liệu chỉ cập nhật nếu đây là lần mua mới nhất của nguyên liệu đó. Hóa đơn ghi "Sửa lần cuối: tên, ngày". Cần quyền xem kho nguyên liệu và quyền xem giá vốn.
 - **Nhập dữ liệu từ file CSV:** nút **＋ → Nhập dữ liệu từ file** mở trang gom tất cả, theo thứ tự nên nhập: Nơi mua → Nguyên liệu → Hóa đơn mua → Thành phẩm → Hàng có sẵn → Đơn hàng cũ → Chi phí cố định → Khoản chi. Mỗi danh sách cũng có link **Nhập từ file CSV** riêng ở cuối danh sách.
   - Mỗi loại có **file mẫu** tải về (có dòng ví dụ, xóa đi trước khi điền). Dòng đầu là tên cột, thứ tự cột tùy ý. Excel/Google Sheets: lưu dạng CSV (UTF-8). Tối đa 500KB, 3000 dòng.
   - **Thành phẩm:** mỗi nguyên liệu 1 dòng, các dòng cùng tên món gộp thành 1 món. Nguyên liệu phải có trong kho.
   - **Hóa đơn mua:** mỗi mặt hàng 1 dòng, các dòng cùng mã hóa đơn là 1 hóa đơn. Nguyên liệu mới được tạo luôn; giảm giá chia theo tiền như khi nhập tay.
   - **Hàng có sẵn:** cộng vào tồn kho thành phẩm theo màu/size, không trừ nguyên liệu.
   - **Đơn hàng cũ:** coi như đã gửi, đã thu đủ vào ngày trong file, nên hiện trong Lãi lỗ. Không trừ kho.
-  - **Trùng:** thành phẩm, nơi mua trùng tên → cập nhật; hàng có sẵn → cộng thêm; hóa đơn (cùng ngày, nơi mua, tổng tiền) và đơn (cùng mã đơn) đã có → bỏ qua. Nhập lại cùng file không bị nhân đôi.
+  - **Trùng:** thành phẩm, nơi mua trùng tên → cập nhật; hàng có sẵn → cộng thêm; hóa đơn (cùng ngày, nơi mua, tổng tiền) và đơn (cùng mã đơn) đã có → tự bỏ qua, chỉ báo số lượng, không cần sửa file. Nhập lại cùng file không bị nhân đôi.
   - Dòng lỗi được bỏ qua và báo lại theo số dòng; các dòng khác vẫn lưu.
 - **Định lượng nguyên liệu** (để theo dõi): mỗi đơn vị mua chứa bao nhiêu, VD 1 mét vải khổ 1,5 m, 1 hộp đất sét 200 gr. Hiện cạnh giá trong kho và trang nguyên liệu, kèm giá theo định lượng (VD ≈ 360đ/gr) để so sánh nơi mua. Công thức thành phẩm vẫn tính theo đơn vị mua.
 - **Kế hoạch:**

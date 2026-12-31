@@ -132,6 +132,7 @@ async function createApp(opts = {}) {
     ['PUT', '/api/products/:id/sell-text', (p, b, ctx, st) => st.setSellText(p.id, b)],
 
     ['POST', '/api/receipts', (p, b, ctx, st) => { needMat(ctx); return st.createReceipt(b); }],
+    ['PUT', '/api/receipts/:id', (p, b, ctx, st) => { needMat(ctx); needRevenue(ctx); return st.updateReceipt(p.id, b); }],
     ['DELETE', '/api/receipts/:id', (p, b, ctx, st) => { needMat(ctx); return st.deleteReceipt(p.id); }],
 
     /* ---- bán hàng: ai trong nhóm cũng tạo đơn và thu tiền được ---- */

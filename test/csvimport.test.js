@@ -57,9 +57,9 @@ test('trùng tên: thành phẩm và nơi mua được cập nhật, hàng có s
   await imp('goods', 'ten_mon;mau_size;so_luong\nTúi tote thêu tên;Kem;2\n');
   s = await st(); assert.equal(stock(), before + 2);
   const csvR = (await call('GET', '/api/import/template?type=receipts')).text;
-  r = await imp('receipts', csvR); assert.equal(r.added, 0); assert.equal(r.skipped.length, 4);
+  r = await imp('receipts', csvR); assert.equal(r.added, 0); assert.deepEqual([r.skipped.length, r.dup, r.dupLines.length], [0, 2, 4]);
   const csvO = (await call('GET', '/api/import/template?type=orders')).text;
-  r = await imp('orders', csvO); assert.equal(r.added, 0); assert.ok(r.skipped.every(x => /đã nhập/.test(x.reason)));
+  r = await imp('orders', csvO); assert.deepEqual([r.added, r.skipped.length, r.dup], [0, 0, 3]);
 });
 
 test('đơn hàng cũ vào lãi lỗ đúng ngày, không trừ kho; dòng lỗi báo lại, nhóm khác vẫn lưu', async () => {

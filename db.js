@@ -46,6 +46,9 @@ ALTER TABLE materials ADD COLUMN IF NOT EXISTS spec_unit text NOT NULL DEFAULT '
 ALTER TABLE receipts ADD COLUMN IF NOT EXISTS photos text NOT NULL DEFAULT '[]';
 ALTER TABLE receipts ADD COLUMN IF NOT EXISTS discount double precision NOT NULL DEFAULT 0;
 ALTER TABLE receipt_items ADD COLUMN IF NOT EXISTS net double precision;
+-- Sửa hóa đơn: ai sửa lần cuối, lúc nào
+ALTER TABLE receipts ADD COLUMN IF NOT EXISTS edited_by text;
+ALTER TABLE receipts ADD COLUMN IF NOT EXISTS edited_at double precision;
 CREATE TABLE IF NOT EXISTS users (
   id text PRIMARY KEY, name text NOT NULL, role text NOT NULL DEFAULT 'member',
   pin_hash text NOT NULL, color integer NOT NULL DEFAULT 0, created double precision NOT NULL);
@@ -170,7 +173,7 @@ function openStore(sql, images) {
           recipe: recipes.filter(r => r.product_id === p.id).map(r => ({ m: r.material_id, q: r.qty })),
           // giá vốn nguyên liệu tính sẵn: thành viên không xem kho nguyên liệu vẫn định giá được (nếu được xem doanh thu)
           cost: Math.round(recipes.filter(r => r.product_id === p.id).reduce((t, r) => t + r.qty * (mats.find(m => m.id === r.material_id)?.price || 0), 0)) })),
-        receipts: receipts.map(r => ({ id: r.id, store: r.store_id, date: r.date, photo: r.photo, photos: receiptPhotos(r), total: r.total, discount: r.discount || 0, note: r.note,
+        receipts: receipts.map(r => ({ id: r.id, store: r.store_id, date: r.date, photo: r.photo, photos: receiptPhotos(r), total: r.total, discount: r.discount || 0, note: r.note, editedBy: r.edited_by || null, editedAt: r.edited_at || null,
           items: ritems.filter(i => i.receipt_id === r.id).map(i => ({ m: i.material_id, q: i.qty, p: i.price, net: i.net ?? i.price })) })),
         logs: logs.map(l => ({ id: l.id, type: l.type, ts: l.ts, ref: l.ref, n: l.n, user: l.user_id, likes: l.likes + l.lk - l.mine, liked: !!l.mine })),
         ...sold, pricing, fixedMonthly,
@@ -319,13 +322,17 @@ function openStore(sql, images) {
        Giảm giá cả hóa đơn (số tiền, hoặc % của tiền hàng) chia cho các dòng theo tiền của từng dòng, rồi chia đều cho từng đơn vị.
        Mặt hàng có thể là nguyên liệu mới (i.new = {name, unit, specQty, specUnit}): tạo luôn trong kho, nơi mua = nơi mua của hóa đơn. */
     const createReceipt = b => write((db, junk) => receiptInTx(db, junk, b));
-    async function receiptInTx(db, junk, b) {
+    /* Tạo hóa đơn, hoặc sửa hóa đơn editId: kho cộng/trừ phần chênh lệch số lượng.
+       Giá nguyên liệu = giá sau giảm của hóa đơn này, nhưng khi sửa chỉ cập nhật nếu đây là lần mua mới nhất của nguyên liệu đó. */
+    async function receiptInTx(db, junk, b, editId = null) {
+      const old = editId ? await one(db, 'SELECT * FROM receipts WHERE id=? FOR UPDATE', [editId]) : null;
+      if (editId && !old) throw notFound('hóa đơn');
       const raw = (Array.isArray(b.items) ? b.items : []).map(i => ({ ...i, q: numv(i.q, 'số lượng'), p: numv(i.p, 'đơn giá') })).filter(i => i.q > 0);
       if (!raw.length) throw bad('Hóa đơn cần ít nhất 1 mặt hàng');
       if (raw.length > 100) throw bad('Tối đa 100 mặt hàng mỗi hóa đơn');
-      const date = b.date ? new Date(b.date).getTime() : Date.now();
+      const date = old && !b.date ? old.date : b.date ? new Date(b.date).getTime() : Date.now();
       if (!Number.isFinite(date)) throw bad('Ngày mua không hợp lệ');
-      const store = await resolveStore(db, b), id = uid('r');
+      const store = await resolveStore(db, b), id = editId || uid('r');
       const sub = raw.reduce((s, i) => s + i.q * i.p, 0);
       const pct = String(b.discount ?? '').trim().endsWith('%');
       let discount = numv(pct ? String(b.discount).trim().slice(0, -1) : b.discount, 'giảm giá');
@@ -348,19 +355,42 @@ function openStore(sql, images) {
         const line = i.q * i.p, share = sub ? discount * line / sub : 0;
         items.push({ m: mid, q: i.q, p: i.p, net: Math.round((line - share) / i.q * 100) / 100 });
       }
-      for (const i of items) {
-        const m = await one(db, 'SELECT stock FROM materials WHERE id=? FOR UPDATE', [i.m]); if (!m) throw bad('Nguyên liệu trong hóa đơn không tồn tại');
-        await db.query('UPDATE materials SET stock=?, price=? WHERE id=?', [round(m.stock + i.q), i.net, i.m]);
+      // chênh lệch kho theo từng nguyên liệu (sửa: trừ số cũ, cộng số mới)
+      const delta = new Map(), price = new Map();
+      if (old) for (const o of await db.query('SELECT material_id, qty FROM receipt_items WHERE receipt_id=?', [id]))
+        if (o.material_id) delta.set(o.material_id, (delta.get(o.material_id) || 0) - o.qty);
+      for (const i of items) { delta.set(i.m, (delta.get(i.m) || 0) + i.q); price.set(i.m, i.net); }
+      for (const [mid, d] of delta) {
+        const m = await one(db, 'SELECT stock, price FROM materials WHERE id=? FOR UPDATE', [mid]);
+        if (!m) { if (price.has(mid)) throw bad('Nguyên liệu trong hóa đơn không tồn tại'); continue; }
+        let p = m.price;
+        if (price.has(mid)) {
+          const newer = old && await one(db, `SELECT 1 FROM receipt_items ri JOIN receipts r ON r.id=ri.receipt_id
+            WHERE ri.material_id=? AND r.id<>? AND (r.date>? OR (r.date=? AND r.created>?)) LIMIT 1`, [mid, id, date, date, old.created]);
+          if (!newer) p = price.get(mid);
+        }
+        await db.query('UPDATE materials SET stock=?, price=? WHERE id=?', [Math.max(0, round(m.stock + d)), p, mid]);
       }
-      const photos = (Array.isArray(b.photos) ? b.photos : [b.photo]).filter(Boolean);
+      // ảnh: sửa thì giữ ảnh cũ còn trong danh sách, ảnh bị bỏ thì xóa
+      const before = old ? receiptPhotos(old) : [];
+      const photos = old && b.photos === undefined ? before : (Array.isArray(b.photos) ? b.photos : [b.photo]).filter(Boolean);
       if (photos.length > 3) throw bad('Tối đa 3 ảnh mỗi hóa đơn');
-      const saved = []; for (const p of photos) saved.push(await storeImage(p, null, junk));
-      await db.query('INSERT INTO receipts(id,store_id,date,photo,photos,total,discount,note,created) VALUES(?,?,?,?,?,?,?,?,?)',
-        [id, store, date, saved[0] || null, JSON.stringify(saved), sub - discount, discount, str(b.note, 'ghi chú', { max: 500 }), Date.now()]);
+      const saved = []; for (const p of photos) saved.push(before.includes(p) ? p : await storeImage(p, null, junk));
+      junk.push(...before.filter(p => !saved.includes(p)));
+      const note = old && b.note === undefined ? old.note : str(b.note, 'ghi chú', { max: 500 });
+      if (old) {
+        await db.query('UPDATE receipts SET store_id=?,date=?,photo=?,photos=?,total=?,discount=?,note=?,edited_by=?,edited_at=? WHERE id=?',
+          [store, date, saved[0] || null, JSON.stringify(saved), sub - discount, discount, note, actor, Date.now(), id]);
+        await db.query('DELETE FROM receipt_items WHERE receipt_id=?', [id]);
+      } else {
+        await db.query('INSERT INTO receipts(id,store_id,date,photo,photos,total,discount,note,created) VALUES(?,?,?,?,?,?,?,?,?)',
+          [id, store, date, saved[0] || null, JSON.stringify(saved), sub - discount, discount, note, Date.now()]);
+      }
       for (const i of items) await db.query('INSERT INTO receipt_items(receipt_id,material_id,qty,price,net) VALUES(?,?,?,?,?)', [id, i.m, i.q, i.p, i.net]);
-      await addLog(db, 'receipt', id);
+      if (!old) await addLog(db, 'receipt', id);
       return { id };
     }
+    const updateReceipt = (id, b) => write((db, junk) => receiptInTx(db, junk, b, id));
     // Xóa hóa đơn nhập nhầm: trừ lại số lượng đã cộng vào kho
     const deleteReceipt = id => write(async (db, junk) => {
       const r = await one(db, 'SELECT photo, photos FROM receipts WHERE id=?', [id]); if (!r) throw notFound('hóa đơn');
@@ -467,7 +497,7 @@ function openStore(sql, images) {
     }
 
     return { state, updateProfile, updateStore, deleteStore, createMaterial, updateMaterial, deleteMaterial, adjustMaterial, importMaterials,
-      createProduct, updateProduct, deleteProduct, makeProduct, createReceipt, deleteReceipt, toggleLike, setPlan, planDone, seed, exportAll,
+      createProduct, updateProduct, deleteProduct, makeProduct, createReceipt, updateReceipt, deleteReceipt, toggleLike, setPlan, planDone, seed, exportAll,
       createStore: b => write(db => createStore(db, b)),
       imports: importerFor({ write, one, str, numv, uid, bad, actor, addLog, createStore, receiptInTx, writeRecipe }), ...sales, salesState: undefined, addGoods: undefined, takeForBatch: undefined, pruneSwaps: undefined, parseAlloc: undefined, finance };
   }

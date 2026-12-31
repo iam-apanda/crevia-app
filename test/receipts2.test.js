@@ -61,3 +61,29 @@ test('hóa đơn: giảm giá chia theo tiền từng dòng, giá vốn = giá s
   await ok('DELETE', `/api/receipts/${r.id}`);
   assert.equal((await st()).materials.find(m => m.id === fabric).stock, 0);
 });
+
+test('sửa hóa đơn: kho cộng/trừ chênh lệch, giá chỉ cập nhật nếu là lần mua mới nhất, ghi người sửa', async () => {
+  const s0 = await st(), me = s0.me.id;
+  const yarn = (await ok('POST', '/api/materials', { name: 'Len cotton', unit: 'cuộn', stock: 0, price: 0 })).id;
+  const bead = (await ok('POST', '/api/materials', { name: 'Hạt gỗ', unit: 'gói', stock: 0, price: 0 })).id;
+  const r1 = (await ok('POST', '/api/receipts', { date: '2026-12-01', photos: [PNG], items: [{ m: yarn, q: 4, p: 30000 }, { m: bead, q: 2, p: 10000 }] })).id;
+  const r2 = (await ok('POST', '/api/receipts', { date: '2026-12-10', items: [{ m: yarn, q: 1, p: 35000 }] })).id;
+  let s = await st(); const m = id => s.materials.find(x => x.id === id);
+  assert.deepEqual([m(yarn).stock, m(yarn).price, m(bead).stock], [5, 35000, 2]);
+  // sửa hóa đơn cũ: len 4 → 6 cuộn giá 28.000, bỏ hạt gỗ, thêm nguyên liệu mới, giảm giá, đổi ghi chú, thêm ảnh
+  await ok('PUT', `/api/receipts/${r1}`, { note: 'đã sửa', discount: 8000, photos: [s.receipts.find(r => r.id === r1).photos[0], PNG],
+    items: [{ m: yarn, q: 6, p: 28000 }, { new: { name: 'Kim móc', unit: 'cây' }, q: 2, p: 20000 }] });
+  s = await st();
+  const r = s.receipts.find(x => x.id === r1);
+  assert.equal(m(yarn).stock, 7); assert.equal(m(yarn).price, 35000, 'đã có lần mua mới hơn → giữ giá');
+  assert.equal(m(bead).stock, 0);
+  const hook = s.materials.find(x => x.name === 'Kim móc'); assert.equal(hook.stock, 2); assert.ok(hook.price > 0);
+  assert.deepEqual([r.total, r.discount, r.note, r.photos.length, r.items.length, r.editedBy], [6 * 28000 + 40000 - 8000, 8000, 'đã sửa', 2, 2, me]);
+  assert.ok(r.editedAt);
+  // sửa hóa đơn mới nhất → cập nhật giá; không gửi ngày/ảnh/ghi chú → giữ nguyên
+  await ok('PUT', `/api/receipts/${r2}`, { items: [{ m: yarn, q: 1, p: 32000 }] });
+  s = await st();
+  assert.equal(m(yarn).price, 32000);
+  assert.equal(new Date(s.receipts.find(x => x.id === r2).date).toISOString().slice(0, 10), '2026-12-10');
+  assert.equal((await call('PUT', '/api/receipts/khong-co', { items: [{ m: yarn, q: 1, p: 1 }] })).status, 404);
+});

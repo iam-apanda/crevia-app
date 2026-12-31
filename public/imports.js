@@ -44,12 +44,13 @@ function impSheet(){
   return `<h2>Nhập ${d.t.toLowerCase()} từ file</h2><div class="lead">Tải file mẫu, điền bằng Excel hoặc Google Sheets, lưu dạng <b>CSV (UTF-8)</b> rồi chọn file ở đây. Xóa các dòng ví dụ trong file mẫu trước khi điền.</div>
   <div class="f"><label>Các cột</label><div class="sl-hint" style="margin:0">${d.cols}. Thứ tự cột tùy ý, giữ đúng tên cột ở dòng đầu. Số tiền ghi 1200000, 1.200.000 hay 1.200.000đ đều được; ngày ghi 2026-12-31 hoặc 31/12/2026.</div></div>
   <div class="note" style="font-size:13px">${d.note}</div>
-  <a class="ghost" style="display:flex;justify-content:center;gap:8px;text-decoration:none" href="/api/import/template?type=${IMP.type}" download>${ic.download(18)} Tải file mẫu</a>
   <label class="upl" style="margin-top:10px"><div class="pv">${ic.file(24)}</div><span>${IMP.busy?'Đang nhập…':'Chọn file .csv đã điền'}<small>App kiểm tra từng dòng, dòng lỗi được bỏ qua và báo lại</small></span><input type="file" accept=".csv,text/csv" hidden onchange="impUpload(this)" ${IMP.busy?'disabled':''}></label>
   ${r?`<div class="box" style="margin:12px 0 0"><b>${r.added?`Đã thêm ${r.added}`:'Không thêm mới'}${r.updated?`, cập nhật ${r.updated}`:''}.</b>
-    ${r.skipped.length?`<div class="sl-hint">Bỏ qua ${r.skipped.length} dòng:</div><ul class="csv-skip">${r.skipped.slice(0,30).map(x=>`<li>Dòng ${x.line}: ${esc(x.reason)}</li>`).join('')}${r.skipped.length>30?`<li>… và ${r.skipped.length-30} dòng khác</li>`:''}</ul>
-      <div class="sl-hint">Sửa các dòng này trong file rồi chọn lại file. Dòng đã nhập sẽ được cập nhật hoặc bỏ qua, không bị nhân đôi.</div>`:''}</div>`:''}
-  <button type="button" class="ghost" style="margin-top:12px" onclick="openImportHub()">Nhập loại dữ liệu khác</button>`;
+    ${r.dup?`<div class="sl-hint">Đã tự bỏ qua ${r.dup} ${IMP.type==='orders'?'đơn':'hóa đơn'} trùng với dữ liệu đã có (${r.dupLines.length} dòng). Không cần làm gì thêm.</div>`:''}
+    ${r.skipped.length?`<div class="sl-hint">${r.skipped.length} dòng bị lỗi, chưa nhập:</div><ul class="csv-skip">${r.skipped.slice(0,30).map(x=>`<li>Dòng ${x.line}: ${esc(x.reason)}</li>`).join('')}${r.skipped.length>30?`<li>… và ${r.skipped.length-30} dòng khác</li>`:''}</ul>
+      <div class="sl-hint">Sửa các dòng lỗi trong file rồi chọn lại file. Những dòng đã nhập sẽ tự bỏ qua, không bị nhân đôi.</div>`:''}</div>`:''}
+  <a class="ghost" style="display:flex;justify-content:center;gap:8px;text-decoration:none;margin-top:12px" href="/api/import/template?type=${IMP.type}" download>${ic.download(18)} Tải file mẫu</a>
+  <button type="button" class="ghost" onclick="openImportHub()">Nhập loại dữ liệu khác</button>`;
 }
 function impUpload(input){
   const f=input.files[0]; input.value=''; if(!f) return;
@@ -59,7 +60,7 @@ function impUpload(input){
     IMP.busy=true; IMP.res=null; render();
     await act(async()=>{ IMP.res=await api('POST',`/api/import/${IMP.type}`,{csv:String(rd.result), tz:-new Date().getTimezoneOffset()}); }, null);
     IMP.busy=false; if(U.sheet===impSheet) render();
-    if(IMP.res) toast(IMP.res.skipped.length?`Đã nhập, bỏ qua ${IMP.res.skipped.length} dòng`:'Đã nhập xong');
+    if(IMP.res) toast(IMP.res.skipped.length?`Đã nhập, ${IMP.res.skipped.length} dòng lỗi cần sửa`:'Đã nhập xong');
   };
   rd.readAsText(f,'utf-8');
 }
