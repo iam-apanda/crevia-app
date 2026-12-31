@@ -806,3 +806,9 @@ label.chk input{width:20px;height:20px;accent-color:var(--ink)}
 .rc-unit button{min-width:44px}
 .receipt-img.multi{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory}
 .receipt-img.multi a{flex:0 0 78%;scroll-snap-align:start}
+
+/* ---------- Nhập CSV ---------- */
+.imp-row{padding:6px 16px 4px;display:flex;flex-wrap:wrap;gap:4px 18px}
+.imp-link{font-size:13px;color:var(--sub);font-weight:600;cursor:pointer}
+.imp-link:hover{color:var(--ink)}
+.oi.imp-n{font-weight:700;font-size:16px;color:var(--ink)}

@@ -143,6 +143,24 @@ async function createApp(opts = {}) {
 
     /* ---- Lãi lỗ (quyền "Xem báo cáo theo kỳ") + Định giá (quyền "Xem doanh thu") ---- */
     ['GET', '/api/finance', (p, b, ctx, st) => { needReports(ctx); return st.finance.report({ period: ctx.query.get('period'), tz: ctx.query.get('tz') }); }],
+    // Nhập CSV cho các danh sách (xem lib/csvimport.js)
+    ['GET', '/api/import/template', (p, b, ctx, st) => {
+      const f = st.imports.template(ctx.query.get('type'));
+      ctx.headers['Content-Type'] = 'text/csv; charset=utf-8';
+      ctx.headers['Content-Disposition'] = `attachment; filename="${f.name}"`;
+      return f.body;
+    }],
+    ['POST', '/api/import/:type', (p, b, ctx, st) => {
+      const tz = Number.isFinite(Number(b.tz)) && Math.abs(b.tz) <= 840 ? Number(b.tz) : 420;
+      switch (p.type) {
+        case 'stores': needMat(ctx); return st.imports.stores(b.csv);
+        case 'receipts': needMat(ctx); return st.imports.receipts(b.csv, { tz });
+        case 'products': return st.imports.products(b.csv, { recipe: !!ctx.user.perms.mat });
+        case 'goods': needGoods(ctx); return st.imports.goods(b.csv);
+        case 'orders': needReports(ctx); return st.imports.orders(b.csv, { tz });
+        default: throw new HttpError(404, 'Loại dữ liệu không hợp lệ');
+      }
+    }],
     ['GET', '/api/finance/template', (p, b, ctx, st) => {
       const f = st.finance.template(ctx.query.get('type'));
       ctx.headers['Content-Type'] = 'text/csv; charset=utf-8';

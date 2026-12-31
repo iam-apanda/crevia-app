@@ -91,7 +91,8 @@ function vGoods(){
       <div class="sl-pmain"><b>${esc(p.name)}</b><small>${money(p.price)}${vs.filter(v=>v.name).length?` · ${vs.filter(v=>v.name).length} màu/size`:''}${c!==null?` · làm được ${c}`:''}</small>
         ${can('goods')&&vs.some(v=>v.name)?`<div class="sl-vdots">${vs.filter(v=>v.name).map(v=>`<span class="${freeOf(v)<=1?'lo':''}">${esc(v.name)} ${freeOf(v)}</span>`).join('')}</div>`:''}</div>
       ${can('goods')?`<div class="sl-pstock"><b class="${f.days<14?'warn':''}">${f.stock}</b><small>${f.days===Infinity?'chưa bán':f.days<30?`đủ ~${f.days} ngày`:'đủ > 1 tháng'}</small></div>`:''}</button>`}).join('')}</div>`
-  :`<div class="empty">Chưa có thành phẩm nào.<br>Tạo công thức: nguyên liệu cần cho 1 sản phẩm + thời gian làm.<br><br><button class="ghost" style="width:auto;padding:10px 18px" onclick="openProductForm()">+ Tạo thành phẩm</button></div>`}`;
+  +`<div class="imp-row">${impLink('products','Nhập thành phẩm từ file CSV')}${impLink('goods','Nhập hàng có sẵn từ file CSV')}</div>`
+  :`<div class="imp-row">${impLink('products','Nhập thành phẩm từ file CSV')}</div><div class="empty">Chưa có thành phẩm nào.<br>Tạo công thức: nguyên liệu cần cho 1 sản phẩm + thời gian làm.<br><br><button class="ghost" style="width:auto;padding:10px 18px" onclick="openProductForm()">+ Tạo thành phẩm</button></div>`}`;
 }
 
 /* ---------------- trang thành phẩm: tồn theo màu, lô, kiểm kho, đăng bán ---------------- */
@@ -218,6 +219,7 @@ function vSales(){
   <div style="padding:0 16px"><button class="primary" onclick="openOrderForm()">${ic.plus(18)} Tạo đơn</button></div>
   <div class="chips">${F.map(([k,l])=>`<button class="chip ${SL.filter===k?'on':''}" onclick="SL.filter='${k}';render()">${l}${k!=='all'&&k!=='gui'&&k!=='huy'?` · ${os.filter(o=>o.status===k).length}`:''}</button>`).join('')}</div>
   ${shown.length?`<div class="sl-orders">${shown.map(orderRow).join('')}</div>`:`<div class="empty">${os.length?'Không có đơn nào ở mục này.':'Chưa có đơn nào.<br>Bấm "Tạo đơn" khi khách chốt mua.'}</div>`}
+  <div class="imp-row">${impLink('orders','Nhập đơn hàng cũ từ file CSV')}</div>
   ${!S.payment?.qr&&isOwner()?`<div class="note" style="margin:12px 16px">Chưa có mã QR nhận tiền. <a class="link-btn" style="display:inline" onclick="openPaymentForm()">Thêm ảnh QR ngân hàng →</a></div>`:''}`;
 }
 function orderRow(o){

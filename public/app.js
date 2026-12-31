@@ -342,14 +342,14 @@ function receiptList(){
   S.receipts.map(r=>{const st=store(r.store);return `<button class="item" onclick="openReceipt('${r.id}')">
     <div class="thumb">${r.photo?`<img src="${esc(r.photo)}" loading="lazy">`:`<div class="ph sm"><span>🧾</span></div>`}</div>
     <div class="mid"><div class="nm">${esc(st?.name||'Không rõ nơi mua')}</div><div class="sub">${new Date(r.date).toLocaleDateString('vi-VN')} · ${r.items.length} mặt hàng</div></div>
-    <div class="qty"><b>${money(r.total)}</b></div></button>`}).join('');
+    <div class="qty"><b>${money(r.total)}</b></div></button>`}).join('')+`<div class="imp-row">${impLink('receipts','Nhập nhiều hóa đơn từ file CSV')}</div>`;
 }
 function storeList(){
   return S.stores.map(s=>{const n=S.materials.filter(m=>m.store===s.id).length, spent=S.receipts.filter(r=>r.store===s.id).reduce((a,r)=>a+r.total,0);
     return `<button class="item" onclick="openStore('${s.id}')"><div class="store-ic">${ic.store(22)}</div>
     <div class="mid"><div class="nm">${esc(s.name)} <span class="pill" style="font-size:10.5px;padding:1px 7px">${esc(s.type)}</span></div><div class="sub">${ic.pin(13)} ${esc(s.address||'Chưa có địa chỉ')}</div></div>
     <div class="qty"><b style="font-size:14px">${money(spent)}</b><div>${n} nguyên liệu</div></div></button>`}).join('')+
-  `<div style="padding:12px 16px"><button class="ghost" onclick="openStoreForm()">+ Thêm nơi mua</button></div>`;
+  `<div style="padding:12px 16px"><button class="ghost" onclick="openStoreForm()">+ Thêm nơi mua</button>${impLink('stores')}</div>`;
 }
 
 /* =========================================================
@@ -383,7 +383,8 @@ function vStock(){
     ${lowN||U.filter==='low'?`<button class="chip warn-chip ${U.filter==='low'?'on':''}" onclick="U.filter=U.filter==='low'?'all':'low';render()" aria-pressed="${U.filter==='low'}">Sắp hết · ${lowN}</button>`:''}
     ${S.stores.length?`<button class="chip ${st?'on':''}" onclick="openStoreFilter()">${st?esc(st.name):'Nơi mua'} ▾</button>`:''}
   </div>
-  <div id="stockList">${stockRows()}</div>`;
+  <div id="stockList">${stockRows()}</div>
+  <div class="imp-row">${impLink('materials')}</div>`;
 }
 function stockRows(){
   if(!S.materials.length) return `<div class="empty">Kho đang trống.<br><br><button class="ghost" style="width:auto;padding:10px 18px" onclick="openMaterialForm()">+ Thêm nguyên liệu</button></div>`;
@@ -523,7 +524,7 @@ function openAdd(){sheet(()=>`<h2>Thêm mới</h2><div class="lead">Bạn muốn
      ...(can('mat')?[['openReceiptForm()',ic.receipt,'Thêm hóa đơn mua','Chụp hóa đơn, lưu địa chỉ, tự cộng kho']]:[]),
      ['openPlanner()',ic.clock,'Lên kế hoạch làm đồ','Gợi ý món theo kho và thời gian rảnh'],
      ...(can('reports')?[['openExpenseForm()',ic.receipt,'Thêm khoản chi','Quảng cáo, bao bì, ship… hoặc chi phí cố định hằng tháng']]:[]),
-     ...(can('mat')?[['openImport()',ic.file,'Nhập từ file','CSV / Excel (lưu dạng CSV)']]:[])]
+     ['openImportHub()',ic.file,'Nhập dữ liệu từ file','Nguyên liệu, thành phẩm, hóa đơn, đơn hàng… từ file CSV / Excel']]
    .map(([f,i,t,s])=>`<button class="opt" onclick="${f}"><span class="oi">${i(22)}</span><span><b>${t}</b><small>${s}</small></span></button>`).join('')}`)}
 
 const needMaterials = `<div class="note">Bạn cần thêm ít nhất 1 nguyên liệu trước. <a class="link-btn" style="display:inline" onclick="openMaterialForm()">Thêm nguyên liệu →</a></div>`;
