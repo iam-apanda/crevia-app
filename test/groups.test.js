@@ -99,3 +99,18 @@ test('sửa hàng loạt: nơi mua, mức báo, xóa bỏ qua món đang trong c
   s = await st(); assert.ok(!s.materials.some(m => m.id === a || m.id === c)); assert.ok(s.materials.some(m => m.id === fabric));
   assert.equal((await call('POST', '/api/materials/bulk', { ids: [fabric], action: 'nope' })).status, 400);
 });
+
+test('dòng hàng của nguyên liệu: mặc định tự động (null), chọn tay, trả về tự động', async () => {
+  let s = await st();
+  assert.equal(s.materials.find(m => m.id === fabric).cats, null);
+  await ok('PUT', `/api/materials/${fabric}`, { name: 'Vải canvas', unit: 'mét', stock: 10, price: 100000, cats: ['Túi vải', ' Túi vải ', 'Ví'] });
+  s = await st(); assert.deepEqual(s.materials.find(m => m.id === fabric).cats, ['Túi vải', 'Ví']);
+  await ok('POST', '/api/materials/bulk', { ids: [fabric, bead], action: 'cats', cats: ['Phụ kiện tóc'] });
+  s = await st(); assert.deepEqual(s.materials.find(m => m.id === bead).cats, ['Phụ kiện tóc']);
+  await ok('POST', '/api/materials/bulk', { ids: [fabric], action: 'cats', cats: null });
+  s = await st(); assert.equal(s.materials.find(m => m.id === fabric).cats, null);
+  // sửa nguyên liệu không gửi cats thì giữ nguyên
+  await ok('PUT', `/api/materials/${bead}`, { name: 'Hạt gỗ', unit: 'hạt', stock: 100, price: 500 });
+  assert.deepEqual((await st()).materials.find(m => m.id === bead).cats, ['Phụ kiện tóc']);
+  assert.equal((await call('POST', '/api/materials/bulk', { ids: [bead], action: 'cats', cats: 'x' })).status, 400);
+});

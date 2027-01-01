@@ -375,7 +375,7 @@ function storeList(){
 const stockView = () => { try{ return localStorage.getItem('stockView')==='grid'?'grid':'list' }catch(e){ return 'list' } };
 function setStockView(v){ try{ localStorage.setItem('stockView',v) }catch(e){} render() }
 function stockFiltered(){
-  let list=S.materials.filter(m=>kindOf(m)===(U.mk||'main')&&hit(U.q,m.name,m.unit,store(m.store)?.name,grp(m.group)?.name));
+  let list=S.materials.filter(m=>kindOf(m)===(U.mk||'main')&&hit(U.q,m.name,m.unit,store(m.store)?.name,grp(m.group)?.name,kindOf(m)==='main'?catsOf(m):[]));
   if(U.filter==='low') list=list.filter(low);
   if(U.store) list=list.filter(m=>m.store===U.store);
   return list;
@@ -395,7 +395,7 @@ function vStock(){
   ${mkSeg()}
   <div class="search">${ic.search(18)}<input id="q" placeholder="Tìm nguyên liệu…" aria-label="Tìm nguyên liệu" value="${esc(U.q)}" oninput="U.q=this.value;$('#stockList').innerHTML=stockRows()"></div>
   <div class="chips">
-    <button class="chip ${U.filter==='all'&&!U.store?'on':''}" onclick="U.filter='all';U.store=null;render()">Tất cả</button>
+    <button class="chip ${U.filter==='all'&&!U.store?'on':''}" onclick="U.filter='all';U.store=null;U.q='';render()" title="Bỏ lọc và xóa ô tìm">Tất cả</button>
     ${lowN||U.filter==='low'?`<button class="chip warn-chip ${U.filter==='low'?'on':''}" onclick="U.filter=U.filter==='low'?'all':'low';render()" aria-pressed="${U.filter==='low'}">Sắp hết · ${lowN}</button>`:''}
     ${S.stores.length?`<button class="chip ${st?'on':''}" onclick="openStoreFilter()">${st?esc(st.name):'Nơi mua'} ▾</button>`:''}
   </div>
@@ -409,10 +409,7 @@ function stockRows(){
   if(!list.length) return `<div class="empty">${U.q||U.filter==='low'||U.store?'Không có nguyên liệu phù hợp.':`Chưa có ${KIND_L[U.mk||'main'].toLowerCase()} nào.<br><span class="sl-hint">Thêm mới, hoặc bấm <b>Chuyển nhóm</b> để đưa nguyên liệu có sẵn vào đây.</span>`}</div>`;
   if(stockView()==='grid'&&!U.sel) return `<div class="mgrid">${list.map(matCard).join('')}</div>`;
   if((U.mk||'main')!=='main') return groupedRows(list, matRow);
-  // Món sắp hết được ghim lên đầu, kèm nút "+ Mua" mở thẳng form hóa đơn
-  const lo=list.filter(low), ok=list.filter(m=>!low(m));
-  return (lo.length?`<div class="grp low">Cần mua thêm</div><div class="dlist">${lo.map(matRow).join('')}</div>`:'')+
-    (ok.length?`${lo.length?'<div class="grp">Còn đủ</div>':''}<div class="dlist">${ok.map(matRow).join('')}</div>`:'');
+  return catRows(list, matRow); // nguyên liệu chính: chia theo dòng hàng của thành phẩm
 }
 const stockPct = m => Math.max(6,Math.min(100,m.stock/Math.max(m.min*3,1)*100));
 // Sắp hết báo bằng 3 tín hiệu (icon, chữ "Còn x / mức y", thanh có sọc) nên đúng với mọi bảng màu
@@ -578,6 +575,7 @@ function materialFields(m,submit,extra=''){return `<form onsubmit="${submit}">
     <div class="f">${uploader('Ảnh nguyên liệu','Chụp hoặc chọn từ thư viện',m?.photo,m?.emoji||'📷')}</div>
     <div class="f"><label>Tên nguyên liệu</label><input class="in" name="name" required maxlength="200" value="${esc(m?.name||'')}" placeholder="VD: Hạt ngọc trai 8mm"></div>
     ${kindFields(m)}
+    ${catFields(m)}
     <div class="f2"><div class="f"><label>Số lượng tồn</label><input class="in" name="stock" type="number" min="0" step="any" required value="${m?.stock??''}"></div>
     <div class="f"><label>Đơn vị</label><input class="in" name="unit" required maxlength="20" value="${esc(m?.unit||'')}" placeholder="hạt, m, g, cuộn…"></div></div>
     <div class="f"><label>Định lượng mỗi đơn vị (nếu có)</label><div class="f2" style="margin:0"><input class="in" name="specQty" type="number" min="0" step="any" value="${m?.specQty||''}" placeholder="VD: 1,5 hoặc 200">
@@ -589,7 +587,7 @@ function materialFields(m,submit,extra=''){return `<form onsubmit="${submit}">
     ${extra}
   </form>`}
 const materialBody = fd => ({name:fd.get('name'),stock:fd.get('stock'),unit:fd.get('unit'),price:fd.get('price'),min:fd.get('min'),photo:fd.get('photo')||null,
-  specQty:fd.get('specQty')||0,specUnit:fd.get('specUnit')||'',...storeBody(fd),...kindBody(fd)});
+  specQty:fd.get('specQty')||0,specUnit:fd.get('specUnit')||'',...storeBody(fd),...kindBody(fd),...catBody(fd)});
 // "1,5 m khổ/mét", "200 gr/hộp"
 const specTxt = m => m.specQty ? `${num(m.specQty)} ${m.specUnit}/${m.unit}` : '';
 async function saveMaterial(e,id){e.preventDefault();const form=e.target,body=materialBody(new FormData(form));

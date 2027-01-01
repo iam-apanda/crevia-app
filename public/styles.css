@@ -851,8 +851,12 @@ label.sel-row:has(input:checked){background:var(--p3)}
 label.sel-row .mid{flex:1;min-width:0}
 .sel-bar{position:sticky;bottom:88px;z-index:6;margin:12px 12px 0;padding:8px 10px 10px;border-radius:18px;background:var(--bg);border:1px solid var(--line);box-shadow:0 6px 24px -6px rgba(0,0,0,.2)}
 .sel-bar b{display:block;font-size:13px;margin:0 2px 6px}
-.sel-acts{display:flex;gap:6px}
-.sel-acts button{flex:1;white-space:nowrap;padding:9px 4px;border-radius:12px;border:1px solid var(--line);background:var(--p3);color:var(--ink);font-weight:600;font-size:13px}
+.sel-acts{display:flex;flex-wrap:wrap;gap:6px}
+.sel-acts button{flex:1 1 28%;white-space:nowrap;padding:9px 4px;border-radius:12px;border:1px solid var(--line);background:var(--p3);color:var(--ink);font-weight:600;font-size:13px}
 .sel-acts button:disabled{opacity:.45}
 .sel-acts button.del-t{background:transparent;color:var(--danger,#b42318)}
 @media (min-width:1024px){ .sel-bar{bottom:16px} }
+.cat-n{font-weight:500;color:var(--muted);font-size:12px}
+.cat-lo{color:var(--warn,#b54708);font-weight:700}
+.cat-now{color:var(--muted);font-weight:500;font-size:12px}
+.cat-hint{padding:0 16px 6px;margin:0}
