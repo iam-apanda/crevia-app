@@ -293,6 +293,35 @@ function openStore(sql, images) {
       const [old] = await db.query('DELETE FROM materials WHERE id=? RETURNING photo', [id]); if (!old) throw notFound('nguyên liệu');
       junk.push(old.photo);
     });
+    /* Sửa hàng loạt nhiều nguyên liệu: action store (đổi nơi mua) | min (mức báo sắp hết) | delete.
+       Xóa: bỏ qua món đang nằm trong công thức hoặc được chọn riêng cho màu/size, để không làm hỏng công thức. */
+    const bulkMaterials = b => write(async (db, junk) => {
+      const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(String))]; if (!ids.length) throw bad('Chưa chọn nguyên liệu nào');
+      if (ids.length > 1000) throw bad('Tối đa 1000 nguyên liệu mỗi lần');
+      let n = 0;
+      if (b.action === 'store') {
+        const store = await resolveStore(db, b);
+        for (const id of ids) n += (await db.query('UPDATE materials SET store_id=? WHERE id=? RETURNING id', [store, id])).length;
+        return { n };
+      }
+      if (b.action === 'min') {
+        const min = numv(b.min, 'mức báo sắp hết');
+        for (const id of ids) n += (await db.query('UPDATE materials SET min=? WHERE id=? RETURNING id', [min, id])).length;
+        return { n };
+      }
+      if (b.action === 'delete') {
+        const skipped = [];
+        for (const id of ids) {
+          const m = await one(db, 'SELECT name FROM materials WHERE id=?', [id]); if (!m) continue;
+          const used = await one(db, `SELECT 1 FROM recipe_items WHERE material_id=? UNION ALL SELECT 1 FROM variant_swaps WHERE material_id=? OR use_id=? LIMIT 1`, [id, id, id]);
+          if (used) { skipped.push(m.name); continue; }
+          const [old] = await db.query('DELETE FROM materials WHERE id=? RETURNING photo', [id]);
+          if (old) { junk.push(old.photo); n++; }
+        }
+        return { n, skipped };
+      }
+      throw bad('Thao tác không hợp lệ');
+    });
     const adjustMaterial = (id, delta) => write(async db => {
       const d = Number(delta); if (!Number.isFinite(d)) throw bad('Số lượng không hợp lệ');
       const m = await one(db, 'SELECT stock FROM materials WHERE id=? FOR UPDATE', [id]); if (!m) throw notFound('nguyên liệu');
@@ -577,7 +606,7 @@ function openStore(sql, images) {
     }
 
     return { state, updateProfile, updateStore, deleteStore, createMaterial, updateMaterial, deleteMaterial, adjustMaterial, importMaterials,
-      createGroup: b => write(async db => ({ id: await createGroup(db, b) })), updateGroup, deleteGroup, moveMaterials,
+      createGroup: b => write(async db => ({ id: await createGroup(db, b) })), updateGroup, deleteGroup, moveMaterials, bulkMaterials,
       createProduct, updateProduct, deleteProduct, makeProduct, createReceipt, updateReceipt, deleteReceipt, toggleLike, setPlan, planDone, seed, exportAll,
       createStore: b => write(db => createStore(db, b)),
       imports: importerFor({ write, one, str, numv, uid, bad, actor, addLog, createStore, receiptInTx, writeRecipe, writeGroups, createGroup, productCost: sales.productCost }), ...sales, salesState: undefined, overheadMap: undefined, costParts: undefined, productCost: undefined, addGoods: undefined, takeForBatch: undefined, pruneSwaps: undefined, parseAlloc: undefined, finance };

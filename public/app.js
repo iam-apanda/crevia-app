@@ -400,13 +400,14 @@ function vStock(){
     ${S.stores.length?`<button class="chip ${st?'on':''}" onclick="openStoreFilter()">${st?esc(st.name):'Nơi mua'} ▾</button>`:''}
   </div>
   <div id="stockList">${stockRows()}</div>
+  ${U.sel?selBar():''}
   <div class="imp-row">${impLink('materials')}</div>`;
 }
 function stockRows(){
   if(!S.materials.length) return `<div class="empty">Kho đang trống.<br><br><button class="ghost" style="width:auto;padding:10px 18px" onclick="openMaterialForm()">+ Thêm nguyên liệu</button></div>`;
   const list=stockFiltered();
   if(!list.length) return `<div class="empty">${U.q||U.filter==='low'||U.store?'Không có nguyên liệu phù hợp.':`Chưa có ${KIND_L[U.mk||'main'].toLowerCase()} nào.<br><span class="sl-hint">Thêm mới, hoặc bấm <b>Chuyển nhóm</b> để đưa nguyên liệu có sẵn vào đây.</span>`}</div>`;
-  if(stockView()==='grid') return `<div class="mgrid">${list.map(matCard).join('')}</div>`;
+  if(stockView()==='grid'&&!U.sel) return `<div class="mgrid">${list.map(matCard).join('')}</div>`;
   if((U.mk||'main')!=='main') return groupedRows(list, matRow);
   // Món sắp hết được ghim lên đầu, kèm nút "+ Mua" mở thẳng form hóa đơn
   const lo=list.filter(low), ok=list.filter(m=>!low(m));
@@ -416,6 +417,7 @@ function stockRows(){
 const stockPct = m => Math.max(6,Math.min(100,m.stock/Math.max(m.min*3,1)*100));
 // Sắp hết báo bằng 3 tín hiệu (icon, chữ "Còn x / mức y", thanh có sọc) nên đúng với mọi bảng màu
 function matRow(m){
+  if(U.sel) return selRow(m);
   const st=store(m.store), lo=low(m);
   return `<div class="item mat"><button class="mat-main" onclick="openMaterial('${m.id}')"><div class="thumb">${img(m.photo,m.emoji,'sm')}</div>
     <div class="mid"><div class="nm">${esc(m.name)}</div>

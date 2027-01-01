@@ -117,6 +117,7 @@ async function createApp(opts = {}) {
     ['PUT', '/api/mat-groups/:id', (p, b, ctx, st) => { needMat(ctx); needRevenue(ctx); return st.updateGroup(p.id, b); }],
     ['DELETE', '/api/mat-groups/:id', (p, b, ctx, st) => { needMat(ctx); return st.deleteGroup(p.id); }],
     ['POST', '/api/materials/move', (p, b, ctx, st) => { needMat(ctx); return st.moveMaterials(b); }],
+    ['POST', '/api/materials/bulk', (p, b, ctx, st) => { needMat(ctx); return st.bulkMaterials(b); }],
     ['POST', '/api/materials/import', (p, b, ctx, st) => { needMat(ctx); return st.importMaterials(b.rows); }],
     ['PUT', '/api/materials/:id', (p, b, ctx, st) => { needMat(ctx); return st.updateMaterial(p.id, b); }],
     ['DELETE', '/api/materials/:id', (p, b, ctx, st) => { needMat(ctx); return st.deleteMaterial(p.id); }],
