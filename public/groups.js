@@ -74,6 +74,7 @@ function kindFields(m){const k=m?kindOf(m):(U.view==='stock'&&U.mk)||'main';
 function kindChange(sel){const f=sel.closest('form'), k=sel.value;
   f.querySelector('.kind-hint').textContent=KIND_HINT[k];
   f.querySelector('.grp-f').style.display=k==='main'?'none':'';
+  const cf=f.querySelector('.cat-f'); if(cf) cf.style.display=k==='main'?'':'none';
   f.querySelector('[name=group]').innerHTML=k==='main'?'':groupOpts(k);
   f.querySelector('.newgrp').style.display='none';
   const r=f.querySelector('[name=grate]'); if(r) r.placeholder=k==='acc'?'% phụ liệu':'đ khấu hao/sp';
@@ -154,7 +155,7 @@ function selRow(m){
 function selBar(){
   const n=U.sel?.size||0;
   return `<div class="sel-bar" id="selBar"><b>Đã chọn ${n}</b>
-    <div class="sel-acts">${[['Chuyển nhóm','selMove'],['Nơi mua','selStore'],['Mức báo','selMin'],['Xóa','selDel']].map(([l,f])=>`<button class="${f==='selDel'?'del-t':''}" ${n?'':'disabled'} onclick="${f}()">${l}</button>`).join('')}</div></div>`;
+    <div class="sel-acts">${[['Chuyển nhóm','selMove'],...((U.mk||'main')==='main'?[['Dòng hàng','selCats']]:[]),['Nơi mua','selStore'],['Mức báo','selMin'],['Xóa','selDel']].map(([l,f])=>`<button class="${f==='selDel'?'del-t':''}" ${n?'':'disabled'} onclick="${f}()">${l}</button>`).join('')}</div></div>`;
 }
 const selIds = () => [...U.sel].filter(id=>mat(id));
 async function selRun(form,body,msg){
@@ -185,3 +186,39 @@ async function selDel(){ const ids=selIds();
   if(r?.skipped?.length) toast(`Đã xóa ${r.n}. Giữ lại ${r.skipped.length} món đang dùng trong công thức: ${r.skipped.slice(0,5).join(', ')}${r.skipped.length>5?'…':''}`);
   else toast(`Đã xóa ${r.n} nguyên liệu`);
 }
+
+/* --- dòng hàng của nguyên liệu chính ---
+   Mặc định tự động: lấy dòng hàng (category) của các thành phẩm có nguyên liệu này trong công thức.
+   m.cats = mảng → chọn tay; null → tự động. Một nguyên liệu dùng cho nhiều dòng hàng thì hiện ở mọi dòng đó. */
+const NOCAT='Món chưa có dòng hàng', UNUSED='Chưa dùng ở món nào', UNSET='Chưa xếp dòng hàng';
+const allCats = () => [...new Set(S.products.map(p=>(p.category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
+function autoCats(m){ const ps=S.products.filter(p=>(p.recipe||[]).some(r=>r.m===m.id));
+  return { cats:[...new Set(ps.map(p=>(p.category||'').trim()).filter(Boolean))], used:ps.length }; }
+const catsOf = m => m.cats ?? autoCats(m).cats;
+function catKeys(m){ if(m.cats) return m.cats.length?m.cats:[UNSET]; const a=autoCats(m); return a.cats.length?a.cats:[a.used?NOCAT:UNUSED]; }
+function catRows(list,row){
+  const by=new Map(); for(const m of list) for(const k of catKeys(m)){ if(!by.has(k)) by.set(k,[]); by.get(k).push(m); }
+  const order=[...allCats(), ...[...by.keys()].filter(k=>![...allCats(),NOCAT,UNSET,UNUSED].includes(k)).sort((a,b)=>a.localeCompare(b,'vi')), NOCAT, UNSET, UNUSED];
+  return order.filter(k=>by.has(k)).map(k=>{const ms=by.get(k), lo=ms.filter(low).length;
+    return `<div class="grp mk-grp"><span>${esc(k)} <small class="cat-n">· ${ms.length} loại${lo?` · <b class="cat-lo">${lo} sắp hết</b>`:''}</small></span>${U.sel?selGroupLink(ms):''}</div>${k===NOCAT&&!U.sel?`<div class="sl-hint cat-hint">Các món dùng những nguyên liệu này chưa có <b>Dòng hàng</b>. Mở thành phẩm → Sửa → Hồ sơ cho Xu hướng → Dòng hàng để chia nhóm tự động.</div>`:''}<div class="dlist">${ms.map(row).join('')}</div>`}).join('');
+}
+function catPick(sel,auto){const cs=[...new Set([...allCats(),...(sel||[])])];
+  return `<div class="cat-list" ${auto?'style="display:none"':''}>${cs.length?`<div class="pg-list">${cs.map(c=>`<label class="chk"><input type="checkbox" name="cat" value="${esc(c)}" ${(sel||[]).includes(c)?'checked':''}><span>${esc(c)}</span></label>`).join('')}</div>`:''}
+    <input class="in" name="catNew" maxlength="200" placeholder="Dòng hàng khác (nhiều dòng cách nhau bằng dấu phẩy)" style="margin-top:6px"></div>`}
+function catFields(m){
+  const main=!m||kindOf(m)==='main', auto=!m?.cats, a=m?autoCats(m).cats:[];
+  return `<div class="f cat-f" ${main?'':'style="display:none"'}><label>Dòng hàng</label>
+    <label class="chk" style="margin:4px 0"><input type="checkbox" name="catAuto" ${auto?'checked':''} onchange="this.closest('.cat-f').querySelector('.cat-list').style.display=this.checked?'none':''"><span>Tự động theo công thức<small class="cat-now"> ${a.length?`· hiện: ${esc(a.join(', '))}`:m?'· chưa dùng ở món nào có dòng hàng':''}</small></span></label>
+    ${catPick(m?.cats||a,auto)}</div>`;
+}
+const catVals = fd => [...fd.getAll('cat'), ...String(fd.get('catNew')||'').split(',')].map(s=>s.trim()).filter(Boolean);
+const catBody = fd => fd.get('kind')&&fd.get('kind')!=='main' ? {} : {cats: fd.get('catAuto') ? null : catVals(fd)};
+function selCats(){ const ids=selIds();
+  sheet(()=>`<h2>Dòng hàng cho ${ids.length} nguyên liệu</h2><div class="lead">Nguyên liệu hiện ở mọi dòng hàng được chọn. Để tự động thì app lấy theo dòng hàng của các món có nguyên liệu đó trong công thức.</div>
+  <form onsubmit="selCatsSave(event)" class="cat-f">
+    <label class="chk"><input type="checkbox" name="catAuto" onchange="this.closest('form').querySelector('.cat-list').style.display=this.checked?'none':''"><span>Tự động theo công thức</span></label>
+    ${catPick([],false)}
+    <button class="primary" style="margin-top:12px">${ic.check(18)} Lưu cho ${ids.length} nguyên liệu</button></form>`)}
+async function selCatsSave(e){e.preventDefault();const form=e.target,fd=new FormData(form),ids=selIds(),auto=!!fd.get('catAuto'),cats=catVals(fd);
+  if(!auto&&!cats.length) return toast('Chọn ít nhất 1 dòng hàng, hoặc tick Tự động');
+  await selRun(form,{ids,action:'cats',cats:auto?null:cats},`Đã xếp dòng hàng cho ${ids.length} nguyên liệu`)}

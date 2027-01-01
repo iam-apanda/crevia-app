@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS mat_groups (
   id text PRIMARY KEY, kind text NOT NULL, name text NOT NULL, rate double precision NOT NULL DEFAULT 0, created double precision NOT NULL);
 ALTER TABLE materials ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'main';
 ALTER TABLE materials ADD COLUMN IF NOT EXISTS group_id text REFERENCES mat_groups(id) ON DELETE SET NULL;
+-- Dòng hàng của nguyên liệu chính, chọn tay (JSON mảng tên dòng hàng). NULL = tự động theo công thức các món dùng nó
+ALTER TABLE materials ADD COLUMN IF NOT EXISTS cats text;
 -- Thành phẩm dùng nhóm phụ liệu / thiết bị nào (tick trong form thành phẩm)
 CREATE TABLE IF NOT EXISTS product_groups (
   product_id text NOT NULL REFERENCES products(id) ON DELETE CASCADE,
@@ -178,7 +180,7 @@ function openStore(sql, images) {
         profile: { ...DEFAULT_PROFILE, ...profile }, plan,
         stores: stores.map(o => ({ ...o })),
         materials: mats.map(m => ({ id: m.id, name: m.name, emoji: m.emoji, unit: m.unit, stock: m.stock, min: m.min, price: m.price, store: m.store_id, photo: m.photo,
-          specQty: m.spec_qty || 0, specUnit: m.spec_unit || '', kind: m.kind || 'main', group: m.group_id || null })),
+          specQty: m.spec_qty || 0, specUnit: m.spec_unit || '', kind: m.kind || 'main', group: m.group_id || null, cats: catsOut(m.cats) })),
         matGroups: groups.map(g => ({ ...g })),
         products: prods.map(p => ({ id: p.id, name: p.name, emoji: p.emoji, minutes: p.minutes, price: p.price, photo: p.photo,
           category: p.category, style: p.style, keywords: p.keywords, descr: p.descr, sellText: p.sell_text, pack: p.pack, stopped: p.stopped || 0,
@@ -226,6 +228,12 @@ function openStore(sql, images) {
       kind: KINDS.includes(b.kind) ? b.kind : 'main',
     });
     const KINDS = ['main', 'acc', 'equip'];
+    // Dòng hàng chọn tay: undefined = không đổi, null = tự động theo công thức, mảng = danh sách tên
+    const catsIn = v => { if (v === undefined) return undefined; if (v === null) return null;
+      if (!Array.isArray(v)) throw bad('Dòng hàng không hợp lệ');
+      const out = [...new Set(v.map(x => String(x ?? '').trim().slice(0, 60)).filter(Boolean))].slice(0, 20);
+      return JSON.stringify(out); };
+    const catsOut = v => { if (v == null) return null; try { const a = JSON.parse(v); return Array.isArray(a) ? a : null; } catch { return null; } };
     const kindOf = v => { const k = String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().trim();
       return !k ? null : /phu/.test(k) ? 'acc' : /thiet|may moc|dung cu|khuon/.test(k) ? 'equip' : KINDS.includes(k) ? k : 'main'; };
     // Nhóm con của phụ liệu / thiết bị: id có sẵn | '__new' (kèm newGroup {name, rate}) | rỗng. Nguyên liệu chính không có nhóm.
@@ -278,6 +286,7 @@ function openStore(sql, images) {
       const f = materialFields(b), id = uid('m'), store = await resolveStore(db, b), group = await resolveGroup(db, f.kind, b);
       await db.query('INSERT INTO materials(id,name,emoji,unit,stock,min,price,store_id,photo,created,spec_qty,spec_unit,kind,group_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
         [id, f.name, f.emoji, f.unit, f.stock, f.min, f.price, store, await storeImage(b.photo, null, junk), Date.now(), f.specQty, f.specUnit, f.kind, group]);
+      const cats = catsIn(b.cats); if (cats != null) await db.query('UPDATE materials SET cats=? WHERE id=?', [cats, id]);
       await addLog(db, 'material', id, f.stock);
       return { id };
     });
@@ -285,6 +294,7 @@ function openStore(sql, images) {
       const old = await one(db, 'SELECT * FROM materials WHERE id=?', [id]); if (!old) throw notFound('nguyên liệu');
       const f = materialFields({ emoji: old.emoji, specQty: old.spec_qty, specUnit: old.spec_unit, kind: old.kind, ...b }), store = await resolveStore(db, b);
       const group = b.kind === undefined && b.group === undefined ? (f.kind === 'main' ? null : old.group_id) : await resolveGroup(db, f.kind, b);
+      const cats = catsIn(b.cats); if (cats !== undefined) await db.query('UPDATE materials SET cats=? WHERE id=?', [cats, id]);
       await db.query('UPDATE materials SET name=?,emoji=?,unit=?,stock=?,min=?,price=?,store_id=?,photo=?,spec_qty=?,spec_unit=?,kind=?,group_id=? WHERE id=?',
         [f.name, f.emoji, f.unit, f.stock, f.min, f.price, store, await storeImage(b.photo, old.photo, junk), f.specQty, f.specUnit, f.kind, group, id]);
       return { id };
@@ -307,6 +317,11 @@ function openStore(sql, images) {
       if (b.action === 'min') {
         const min = numv(b.min, 'mức báo sắp hết');
         for (const id of ids) n += (await db.query('UPDATE materials SET min=? WHERE id=? RETURNING id', [min, id])).length;
+        return { n };
+      }
+      if (b.action === 'cats') {
+        const cats = catsIn(b.cats === undefined ? null : b.cats);
+        for (const id of ids) n += (await db.query('UPDATE materials SET cats=? WHERE id=? RETURNING id', [cats, id])).length;
         return { n };
       }
       if (b.action === 'delete') {
