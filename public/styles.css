@@ -840,3 +840,19 @@ label.chk input{width:20px;height:20px;accent-color:var(--ink)}
 .mv-tools .link-btn{font-size:13px;padding:2px 0}
 .mv-foot{position:sticky;bottom:-1px;padding:10px 0 4px;margin-top:8px;background:linear-gradient(transparent,var(--bg) 30%)}
 .mv-foot .primary{margin:0}
+
+/* ---------- Chọn nhiều nguyên liệu ---------- */
+.sel-top{display:flex;gap:16px;align-items:center;padding:8px 16px 0;font-size:13px}
+.sel-top .link-btn{font-size:13.5px;padding:2px 0}
+.sel-top .sel-done{margin-left:auto;font-weight:700}
+label.item.sel-row{display:flex;align-items:center;gap:12px;padding:10px 16px;cursor:pointer}
+label.sel-row input{width:22px;height:22px;flex:none;accent-color:var(--ink)}
+label.sel-row:has(input:checked){background:var(--p3)}
+label.sel-row .mid{flex:1;min-width:0}
+.sel-bar{position:sticky;bottom:88px;z-index:6;margin:12px 12px 0;padding:8px 10px 10px;border-radius:18px;background:var(--bg);border:1px solid var(--line);box-shadow:0 6px 24px -6px rgba(0,0,0,.2)}
+.sel-bar b{display:block;font-size:13px;margin:0 2px 6px}
+.sel-acts{display:flex;gap:6px}
+.sel-acts button{flex:1;white-space:nowrap;padding:9px 4px;border-radius:12px;border:1px solid var(--line);background:var(--p3);color:var(--ink);font-weight:600;font-size:13px}
+.sel-acts button:disabled{opacity:.45}
+.sel-acts button.del-t{background:transparent;color:var(--danger,#b42318)}
+@media (min-width:1024px){ .sel-bar{bottom:16px} }

@@ -83,3 +83,19 @@ test('chuyển nhiều nguyên liệu; nhập CSV có cột nhóm', async () => 
   const wallet = s.products.find(p => p.name === 'Ví vải');
   assert.equal(wallet.groups.length, 3); assert.equal(wallet.cost, 30000 + 3000 + 500);
 });
+
+test('sửa hàng loạt: nơi mua, mức báo, xóa bỏ qua món đang trong công thức', async () => {
+  const a = (await ok('POST', '/api/materials', { name: 'Ruy băng đỏ', unit: 'cuộn', stock: 3, price: 10000 })).id;
+  const c = (await ok('POST', '/api/materials', { name: 'Ruy băng xanh', unit: 'cuộn', stock: 3, price: 10000 })).id;
+  let r = await ok('POST', '/api/materials/bulk', { ids: [a, c], action: 'store', store: '__new', newStore: { name: 'Tiệm Ruy Băng' } });
+  assert.equal(r.n, 2);
+  let s = await st();
+  const sid = s.materials.find(m => m.id === a).store;
+  assert.ok(sid); assert.equal(s.materials.find(m => m.id === c).store, sid);
+  r = await ok('POST', '/api/materials/bulk', { ids: [a, c], action: 'min', min: 5 });
+  s = await st(); assert.ok([a, c].every(id => s.materials.find(m => m.id === id).min === 5));
+  r = await ok('POST', '/api/materials/bulk', { ids: [a, c, fabric], action: 'delete' });
+  assert.equal(r.n, 2); assert.deepEqual(r.skipped, ['Vải canvas']);
+  s = await st(); assert.ok(!s.materials.some(m => m.id === a || m.id === c)); assert.ok(s.materials.some(m => m.id === fabric));
+  assert.equal((await call('POST', '/api/materials/bulk', { ids: [fabric], action: 'nope' })).status, 400);
+});

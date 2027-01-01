@@ -20,15 +20,16 @@ function mkSeg(){
   const k=U.mk||'main', n=x=>S.materials.filter(m=>kindOf(m)===x).length;
   return `<div class="mk-seg" role="tablist">${Object.entries(KIND_L).map(([x,l])=>`<button role="tab" aria-selected="${k===x}" class="${k===x?'on':''}" onclick="U.mk='${x}';render()">${l}<small>${n(x)}</small></button>`).join('')}</div>
   <div class="mk-bar"><span>${KIND_HINT[k]}</span>
-    <span class="mk-act">${k!=='main'?`<a class="link-btn" onclick="openGroups('${k}')">Nhóm & ${k==='acc'?'%':'khấu hao'}</a>`:''}${S.materials.length?`<a class="link-btn" onclick="openMove()">Chuyển nhóm</a>`:''}</span></div>`;
+    <span class="mk-act">${k!=='main'?`<a class="link-btn" onclick="openGroups('${k}')">Nhóm & ${k==='acc'?'%':'khấu hao'}</a>`:''}${S.materials.length&&!U.sel?`<a class="link-btn" onclick="selStart()">Chọn nhiều</a><a class="link-btn" onclick="openMove()">Chuyển nhóm</a>`:''}</span></div>
+  ${U.sel?`<div class="sel-top"><a class="link-btn" onclick="selAll()">Chọn tất cả đang hiện</a><a class="link-btn" onclick="selNone()">Bỏ chọn</a><a class="link-btn sel-done" onclick="selEnd()">Xong</a></div>`:''}`;
 }
 // Danh sách phụ liệu / thiết bị chia theo nhóm con
 function groupedRows(list, row){
   const k=U.mk, gs=groupsOf(k), out=[];
   for(const g of gs){ const ms=list.filter(m=>m.group===g.id); if(!ms.length) continue;
-    out.push(`<div class="grp mk-grp"><span>${esc(g.name)}</span>${rateTxt(g)?`<b>${rateTxt(g)}</b>`:''}</div><div class="dlist">${ms.map(row).join('')}</div>`); }
+    out.push(`<div class="grp mk-grp"><span>${esc(g.name)}</span>${U.sel?selGroupLink(ms):rateTxt(g)?`<b>${rateTxt(g)}</b>`:''}</div><div class="dlist">${ms.map(row).join('')}</div>`); }
   const none=list.filter(m=>!grp(m.group));
-  if(none.length) out.push(`<div class="grp mk-grp"><span>Chưa có nhóm</span><a class="link-btn" onclick="openMove()">Xếp nhóm</a></div><div class="dlist">${none.map(row).join('')}</div>`);
+  if(none.length) out.push(`<div class="grp mk-grp"><span>Chưa có nhóm</span>${U.sel?selGroupLink(none):`<a class="link-btn" onclick="selStart()">Xếp nhóm</a>`}</div><div class="dlist">${none.map(row).join('')}</div>`);
   return out.join('');
 }
 
@@ -132,4 +133,55 @@ function costBreakdown(p){
     ...(acc.length?[[`Phụ liệu (${acc.map(g=>`${esc(g.name)} ${rateTxt(g)}`).join(', ')})`,c.acc]]:[]),
     ...(eq.length?[[`Khấu hao (${eq.map(g=>esc(g.name)).join(', ')})`,c.equip]]:[]), ...(p.pack?[['Bao bì',p.pack]]:[])];
   return `<div class="cost-bd">${rows.map(([l,v])=>`<div><span>${l}</span><b>${money(v)}</b></div>`).join('')}</div>`;
+}
+
+/* --- chọn nhiều nguyên liệu ngay trong danh sách kho, rồi sửa hàng loạt ---
+   U.sel = Set id đang chọn (null = không ở chế độ chọn). Giữ nguyên khi đổi tab / tìm kiếm / lọc. */
+function selStart(){ U.sel=new Set(); render() }
+function selEnd(){ U.sel=null; render() }
+function selNone(){ U.sel.clear(); render() }
+function selAll(){ stockFiltered().forEach(m=>U.sel.add(m.id)); render() }
+function selGroupLink(ms){ const all=ms.every(m=>U.sel.has(m.id)); return `<a class="link-btn" onclick='selSet(${JSON.stringify(ms.map(m=>m.id))},${!all})'>${all?'Bỏ chọn nhóm':'Chọn cả nhóm'}</a>` }
+function selSet(ids,on){ ids.forEach(id=>on?U.sel.add(id):U.sel.delete(id)); render() }
+// Bấm 1 dòng: chỉ cập nhật ô và thanh dưới, không vẽ lại cả trang (giữ vị trí cuộn)
+function selToggle(id,on){ on?U.sel.add(id):U.sel.delete(id); const b=$('#selBar'); if(b) b.outerHTML=selBar() }
+function selRow(m){
+  const st=store(m.store);
+  return `<label class="item mat sel-row"><input type="checkbox" ${U.sel.has(m.id)?'checked':''} onchange="selToggle('${m.id}',this.checked)" aria-label="Chọn ${esc(m.name)}">
+    <div class="thumb">${img(m.photo,m.emoji,'sm')}</div>
+    <div class="mid"><div class="nm">${esc(m.name)}</div><div class="sub">${esc(st?.name||'—')} · còn ${num(m.stock)} ${esc(m.unit)}${m.min?` · báo khi ≤ ${num(m.min)}`:''}</div></div></label>`;
+}
+function selBar(){
+  const n=U.sel?.size||0;
+  return `<div class="sel-bar" id="selBar"><b>Đã chọn ${n}</b>
+    <div class="sel-acts">${[['Chuyển nhóm','selMove'],['Nơi mua','selStore'],['Mức báo','selMin'],['Xóa','selDel']].map(([l,f])=>`<button class="${f==='selDel'?'del-t':''}" ${n?'':'disabled'} onclick="${f}()">${l}</button>`).join('')}</div></div>`;
+}
+const selIds = () => [...U.sel].filter(id=>mat(id));
+async function selRun(form,body,msg){
+  await submitting(form,async()=>{ let r; if(await act(async()=>{ r=await api('POST','/api/materials/bulk',body) },msg)){ U.sel=null; closeSheet(); } return r; });
+}
+function selMove(){ const ids=selIds();
+  sheet(()=>`<h2>Chuyển ${ids.length} nguyên liệu</h2><div class="lead">Chọn loại và nhóm muốn chuyển tới.</div>
+  <form onsubmit="selMoveSave(event)">${kindFields({kind:U.mk==='main'?'acc':(U.mk||'acc')})}<button class="primary">${ic.check(18)} Chuyển ${ids.length} nguyên liệu</button></form>`)}
+async function selMoveSave(e){e.preventDefault();const form=e.target,b={ids:selIds(),...kindBody(new FormData(form))};
+  await submitting(form,async()=>{ if(await act(()=>api('POST','/api/materials/move',b),`Đã chuyển ${b.ids.length} nguyên liệu`)){ U.sel=null; U.mk=b.kind; closeSheet(); } });
+}
+function selStore(){ const ids=selIds();
+  sheet(()=>`<h2>Đổi nơi mua</h2><div class="lead">Đặt cùng một nơi mua cho ${ids.length} nguyên liệu đã chọn.</div>
+  <form onsubmit="selStoreSave(event)"><div class="f"><label>Nơi mua</label>${storeSelect(null)}</div><button class="primary">${ic.check(18)} Lưu cho ${ids.length} nguyên liệu</button></form>`)}
+async function selStoreSave(e){e.preventDefault();const form=e.target,ids=selIds();
+  await selRun(form,{ids,action:'store',...storeBody(new FormData(form))},`Đã đổi nơi mua cho ${ids.length} nguyên liệu`)}
+function selMin(){ const ids=selIds();
+  sheet(()=>`<h2>Mức báo sắp hết</h2><div class="lead">Còn bằng hoặc ít hơn mức này thì app báo cần mua thêm. Đặt 0 để không báo. Thiết bị không báo sắp hết.</div>
+  <form onsubmit="selMinSave(event)"><div class="f"><label>Báo khi còn dưới (theo đơn vị của từng nguyên liệu)</label><input class="in" name="min" type="number" min="0" step="any" required placeholder="VD: 5"></div>
+  <button class="primary">${ic.check(18)} Lưu cho ${ids.length} nguyên liệu</button></form>`)}
+async function selMinSave(e){e.preventDefault();const form=e.target,ids=selIds();
+  await selRun(form,{ids,action:'min',min:new FormData(form).get('min')},`Đã đặt mức báo cho ${ids.length} nguyên liệu`)}
+async function selDel(){ const ids=selIds();
+  if(!confirm(`Xóa ${ids.length} nguyên liệu đã chọn? Không hoàn tác được. Món đang nằm trong công thức thành phẩm sẽ được giữ lại.`)) return;
+  let r; const ok=await act(async()=>{ r=await api('POST','/api/materials/bulk',{ids,action:'delete'}) },`Đã xóa ${ids.length} nguyên liệu`);
+  if(!ok) return;
+  U.sel=null; render();
+  if(r?.skipped?.length) toast(`Đã xóa ${r.n}. Giữ lại ${r.skipped.length} món đang dùng trong công thức: ${r.skipped.slice(0,5).join(', ')}${r.skipped.length>5?'…':''}`);
+  else toast(`Đã xóa ${r.n} nguyên liệu`);
 }
